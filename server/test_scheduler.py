@@ -1,0 +1,58 @@
+"""
+Unit tests for the scheduler rules (no models, no network, no hardware).
+Run:  python test_scheduler.py
+"""
+
+from scheduler import decide_after_edge, parse
+
+PARSE_CASES = [
+    ("look left", ["look_left"], True),
+    ("Look to the left, please.", ["look_left"], True),
+    ("turn right", ["look_right"], True),
+    ("right", ["look_right"], True),
+    ("wave your hand", ["wave"], True),
+    ("can you nod", ["nod"], True),
+    ("raise your arm", ["raise_arm"], True),
+    ("put your hand down", ["lower_arm"], True),
+    ("look left and wave", ["look_left", "wave"], True),
+    ("look around", ["look_left", "look_right", "center"], True),
+    ("hello", ["wave"], True),
+    ("dance for me", [], False),                 # unknown -> not understood
+    ("wave three times", ["wave"], False),       # modifier the edge can't do
+    ("it's all right now", [], False),           # "right" must not trigger look_right
+]
+
+DECIDE_CASES = [
+    # transcript, conf, no_speech, mode, network -> expected route, rule prefix
+    ("stop", 0.2, 0.9, "adaptive", False, "edge", "R1"),          # stop always wins
+    ("please wait robot", 0.9, 0.0, "adaptive", True, "edge", "R1"),
+    ("", 0.0, 1.0, "adaptive", True, "none", "R2"),               # noise rejected
+    ("look left", 0.3, 0.8, "adaptive", True, "none", "R2"),     # probably noise
+    ("look left", 0.9, 0.05, "adaptive", True, "edge", "R3"),
+    ("look left", 0.3, 0.05, "adaptive", True, "cloud", "R4-cloud-low"),
+    ("dance for me", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-unknown"),
+    ("don't wave", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-negation"),
+    ("dance for me", 0.9, 0.05, "adaptive", False, "none", "R5"),  # offline: never guess
+    ("look left", 0.9, 0.05, "adaptive", False, "edge", "R3"),     # offline still works
+    ("don't wave", 0.9, 0.05, "edge", False, "edge", "edge-only"), # baseline acts naively
+]
+
+
+def main():
+    fails = 0
+    for text, acts, understood in PARSE_CASES:
+        got = parse(text)
+        ok = got == (acts, understood)
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  parse({text!r}) -> {got}")
+    for text, conf, nsp, mode, net, route, rule in DECIDE_CASES:
+        d = decide_after_edge(text, conf, nsp, mode, net)
+        ok = d["route"] == route and d["rule"].startswith(rule)
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  {mode:8} net={net!s:5} {text!r:22} -> {d['route']:5} {d['rule']}")
+    print(f"\n{'ALL PASSED' if not fails else f'{fails} FAILED'}")
+    raise SystemExit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

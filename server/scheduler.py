@@ -1,0 +1,153 @@
+"""
+Scheduler v1 (rules) - decides WHICH TIER handles each voice command.
+
+This file has no network, model or hardware code, so it can be unit-tested
+and explained on a slide. server.py calls decide_after_edge() once the edge
+tier (faster-whisper) has produced a transcript.
+
+Tiers
+    device : ESP32 on-device keyword model     (planned - needs the new INMP441)
+    edge   : laptop, faster-whisper + keyword grammar   (fast, works offline)
+    cloud  : Gemini                              (slow, understands anything)
+
+Rules, in priority order (adaptive mode)
+    R1 SAFETY      "stop"/"halt"/"wait"/... anywhere -> ["stop"] at the edge, at once.
+                   Never waits for the network, even at low confidence (fail-safe).
+    R2 NO SPEECH   empty transcript or Whisper says "no speech" -> do nothing.
+                   (Stops the cloud from hallucinating commands out of noise.)
+    R3 EDGE        every word is understood by the grammar AND confidence is high
+                   -> run the parsed actions at the edge.
+    R4 CLOUD       anything else (unknown words, negation, low confidence)
+                   -> send to the cloud, if the network is up.
+    R5 OFFLINE     network down -> do nothing and say so (never guess).
+"""
+
+import re
+
+ALLOWED_ACTIONS = [
+    "stop", "center", "look_left", "look_right",
+    "raise_arm", "lower_arm", "wave", "nod",
+]
+
+STOP_RE = re.compile(r"\b(stop|stopp?ed|halt|freeze|wait|enough|emergency)\b")
+NEGATION_RE = re.compile(r"\b(don'?t|do not|dont|never|not|no)\b")
+
+# (pattern, actions). Order does not matter: matches are sorted by position.
+GRAMMAR = [
+    (r"\blook\w*\s+around\b", ["look_left", "look_right", "center"]),
+    (r"\b(?:look|turn|face|go|head)\w*\s+(?:to\s+)?(?:the\s+|your\s+)?left\b|^left$", ["look_left"]),
+    (r"\b(?:look|turn|face|go|head)\w*\s+(?:to\s+)?(?:the\s+|your\s+)?right\b|^right$", ["look_right"]),
+    (r"\b(?:center|centre|reset)\b|\bstraight(?:\s+ahead)?\b|\bface\s+forward\b|\blook\s+forward\b", ["center"]),
+    (r"\bwav(?:e|es|ing)(?:\s+(?:your\s+|the\s+|a\s+)?(?:hand|arm)s?)?\b|\bsay\s+(?:hi|hello)\b|^(?:hi|hello)$", ["wave"]),
+    (r"\bnod(?:s|ding)?\b|\bsay\s+yes\b|^yes$", ["nod"]),
+    (r"\b(?:raise|lift)\s+(?:up\s+)?(?:the\s+|your\s+)?(?:arm|hand)\b|\b(?:arm|hand)s?\s+up\b|\bput\s+(?:your\s+|the\s+)?(?:arm|hand)\s+up\b|^up$", ["raise_arm"]),
+    (r"\b(?:lower|drop)\s+(?:the\s+|your\s+)?(?:arm|hand)\b|\b(?:arm|hand)s?\s+down\b|\bput\s+(?:your\s+|the\s+)?(?:arm|hand)\s+down\b|^down$", ["lower_arm"]),
+]
+GRAMMAR = [(re.compile(p), a) for p, a in GRAMMAR]
+
+# Words that may appear around a command without changing its meaning.
+# Any OTHER leftover word means "the edge does not fully understand this".
+FILLER = {
+    "please", "can", "could", "would", "will", "you", "robot", "buddy", "hey",
+    "ok", "okay", "the", "your", "to", "a", "now", "and", "then", "me", "at",
+    "just", "kindly", "go", "it", "up", "for", "us", "also", "too", "quickly",
+}
+
+CONF_MIN = 0.55          # edge confidence needed to act without the cloud
+NO_SPEECH_MAX = 0.6      # Whisper no_speech_prob above this = treat as noise
+
+EDGE_REPLIES = {
+    "stop": "Stopped.", "center": "Looking ahead.", "look_left": "Looking left.",
+    "look_right": "Looking right.", "raise_arm": "Arm up!", "lower_arm": "Arm down.",
+    "wave": "Hello!", "nod": "Yes!",
+}
+
+
+def normalise(text: str) -> str:
+    text = text.lower().replace("’", "'")
+    text = re.sub(r"[^a-z' ]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def parse(text: str):
+    """Keyword grammar used by the edge tier.
+
+    Returns (actions, fully_understood). fully_understood is False if any
+    word is left over that is not a command or a filler word.
+    """
+    t = normalise(text)
+    if not t:
+        return [], False
+
+    hits = []
+    for rx, acts in GRAMMAR:
+        for m in rx.finditer(t):
+            hits.append((m.start(), m.end(), acts))
+    hits.sort(key=lambda h: (h[0], -(h[1] - h[0])))
+
+    actions, covered, last_end = [], [], -1
+    for start, end, acts in hits:
+        if start < last_end:          # overlaps a longer/earlier match
+            continue
+        actions.extend(acts)
+        covered.append((start, end))
+        last_end = end
+
+    leftover = t
+    for start, end in reversed(covered):
+        leftover = leftover[:start] + " " + leftover[end:]
+    extra = [w for w in leftover.split() if w not in FILLER]
+    return actions[:8], (len(actions) > 0 and not extra)
+
+
+def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up):
+    """Decision after the edge tier has transcribed the audio.
+
+    Returns a dict:
+        route   : "edge" (act now) | "cloud" (call the cloud) | "none" (do nothing)
+        actions : actions to run if route == "edge"
+        rule    : which rule fired (for logs and slides)
+        reply   : short text for the OLED
+    """
+    t = normalise(transcript)
+    actions, understood = parse(t)
+
+    # R1 SAFETY - in every mode that has an edge tier
+    if STOP_RE.search(t):
+        return {"route": "edge", "actions": ["stop"], "rule": "R1-safety-stop", "reply": "Stopped."}
+
+    if mode == "edge":
+        # Baseline "always edge": run whatever the grammar finds, no gating.
+        if actions:
+            return {"route": "edge", "actions": actions, "rule": "edge-only",
+                    "reply": EDGE_REPLIES.get(actions[0], "OK")}
+        return {"route": "none", "actions": [], "rule": "edge-only-no-match",
+                "reply": "Sorry, I can't do that"}
+
+    # adaptive
+    if not t or no_speech_prob > NO_SPEECH_MAX:
+        return {"route": "none", "actions": [], "rule": "R2-no-speech", "reply": "Didn't catch that"}
+
+    if understood and confidence >= CONF_MIN and not NEGATION_RE.search(t):
+        return {"route": "edge", "actions": actions, "rule": "R3-edge-confident",
+                "reply": EDGE_REPLIES.get(actions[0], "OK")}
+
+    if network_up:
+        why = ("negation" if NEGATION_RE.search(t)
+               else "unknown-words" if not understood
+               else "low-confidence")
+        return {"route": "cloud", "actions": [], "rule": f"R4-cloud-{why}", "reply": ""}
+
+    return {"route": "none", "actions": [], "rule": "R5-offline", "reply": "Offline: say it simply"}
+
+
+def clean(result: dict) -> dict:
+    """Never trust model output: keep only allowed actions, cap the list."""
+    actions = [a for a in result.get("actions", []) if a in ALLOWED_ACTIONS][:8]
+    if "stop" in actions:
+        actions = ["stop"]
+    return {
+        "transcript": str(result.get("transcript", ""))[:200],
+        "actions": actions,
+        "reply": str(result.get("reply", ""))[:40],
+    }

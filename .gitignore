@@ -1,0 +1,20 @@
+# Secrets
+firmware/voice_node/secrets.h
+.env
+*.key
+
+# Local AI-assistant context (contains teammates' details)
+CLAUDE.md
+.claude/
+
+# Audio (voice recordings stay private)
+*.wav
+*.mp4
+server/recordings/
+server/dataset/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/

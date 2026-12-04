@@ -1,0 +1,316 @@
+"""
+Adaptive edge-cloud server (MVP).
+
+Every voice command goes through the scheduler (scheduler.py), which picks a tier:
+    edge  : faster-whisper on this laptop + keyword grammar  (fast, offline)
+    cloud : Gemini                                            (slow, flexible)
+"stop" is always handled at the edge, without waiting for the network.
+
+Modes (set MODE, or send header X-Mode per request - used by evaluate.py):
+    adaptive : the scheduler decides          (default - our contribution)
+    edge     : always edge   (baseline)
+    cloud    : always cloud  (baseline - the old prototype)
+
+Run (Windows PowerShell):
+    pip install -r requirements.txt
+    $env:GEMINI_API_KEY="your_key"
+    python -m uvicorn server:app --host 0.0.0.0 --port 8000
+
+Options:
+    $env:MODE="cloud"            # change the default mode
+    $env:WHISPER_MODEL="tiny.en" # faster, less accurate (default base.en)
+    $env:MOCK="1"                # fake cloud answers, no API key needed
+
+Every request is logged to decision_log.csv (tier, rule, latencies, confidence).
+"""
+
+import asyncio
+import csv
+import io
+import json
+import math
+import os
+import socket
+import time
+import wave
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI, Header, Request
+from fastapi.responses import JSONResponse
+
+from scheduler import ALLOWED_ACTIONS, clean, decide_after_edge
+
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MOCK = os.environ.get("MOCK", "0") == "1"
+DEFAULT_MODE = os.environ.get("MODE", "adaptive")
+WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "base.en")
+CLOUD_TIMEOUT_S = float(os.environ.get("CLOUD_TIMEOUT_S", "10"))
+MODES = ("adaptive", "edge", "cloud")
+
+HERE = Path(__file__).parent
+LOG_FILE = HERE / "decision_log.csv"
+AUDIO_DIR = HERE / "recordings"
+
+PROMPT = f"""You control a small robot through voice commands.
+Listen to the audio clip and do three things:
+1. Transcribe exactly what was said (English, Hindi or Telugu words are all fine).
+2. Convert the request into an ordered list of robot actions, chosen ONLY from:
+   {", ".join(ALLOWED_ACTIONS)}
+   - If the speaker says stop, halt, or wait anywhere, return only ["stop"].
+   - "look around" can become ["look_left", "look_right", "center"].
+   - If nothing matches, return an empty list.
+   - If the audio is only noise, silence, or you are not sure what was said,
+     return an empty transcript and an empty actions list. Never guess.
+3. Write a short friendly reply of at most 40 characters.
+
+Answer with JSON only, in this exact shape:
+{{"transcript": "...", "actions": ["..."], "reply": "..."}}"""
+
+app = FastAPI(title="Voice robot - adaptive edge/cloud")
+
+# ---------------------------------------------------------------- edge tier
+_whisper = None
+_whisper_error = ""
+
+
+def load_whisper():
+    global _whisper, _whisper_error
+    if _whisper is not None or _whisper_error:
+        return _whisper
+    try:
+        from faster_whisper import WhisperModel
+        t0 = time.perf_counter()
+        _whisper = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
+        print(f"[edge] faster-whisper '{WHISPER_MODEL}' loaded in {time.perf_counter() - t0:.1f} s")
+    except Exception as e:
+        _whisper_error = f"{type(e).__name__}: {e}"
+        print("[edge] faster-whisper NOT available - edge tier disabled:", _whisper_error)
+    return _whisper
+
+
+def edge_transcribe(pcm: bytes, sample_rate: int):
+    """Returns (transcript, confidence 0-1, no_speech_prob 0-1)."""
+    model = load_whisper()
+    if model is None:
+        raise RuntimeError("edge tier unavailable: " + _whisper_error)
+    audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
+    if sample_rate != 16000:   # simple resample; the ESP32 and laptop both send 16 kHz
+        n = int(len(audio) * 16000 / sample_rate)
+        audio = np.interp(np.linspace(0, len(audio), n, endpoint=False),
+                          np.arange(len(audio)), audio).astype(np.float32)
+    segments, _info = model.transcribe(
+        audio, language="en", beam_size=1, without_timestamps=True,
+        condition_on_previous_text=False,
+    )
+    segments = list(segments)
+    if not segments:
+        return "", 0.0, 1.0
+    text = " ".join(s.text.strip() for s in segments).strip()
+    conf = math.exp(sum(s.avg_logprob for s in segments) / len(segments))
+    no_speech = sum(s.no_speech_prob for s in segments) / len(segments)
+    return text, conf, no_speech
+
+
+# --------------------------------------------------------------- cloud tier
+_client = None
+_net = {"up": True, "checked": 0.0}
+
+
+def get_client():
+    global _client
+    if _client is None:
+        from google import genai  # imported lazily so MOCK mode needs no key
+        from google.genai import types
+        _client = genai.Client(http_options=types.HttpOptions(timeout=int(CLOUD_TIMEOUT_S * 1000)))
+    return _client
+
+
+def network_up() -> bool:
+    """Cheap check (cached 10 s): can we reach Google's API host?"""
+    if MOCK:
+        return True
+    if time.time() - _net["checked"] < 10:
+        return _net["up"]
+    try:
+        socket.create_connection(("generativelanguage.googleapis.com", 443), timeout=1.0).close()
+        _net["up"] = True
+    except OSError:
+        _net["up"] = False
+    _net["checked"] = time.time()
+    return _net["up"]
+
+
+def gen_config():
+    from google.genai import types
+    cfg = dict(response_mime_type="application/json", temperature=0)
+    if "2.5" in MODEL:   # thinking off: ~2-5x faster for this short task
+        cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+    return types.GenerateContentConfig(**cfg)
+
+
+def cloud_audio(wav_bytes: bytes) -> dict:
+    if MOCK:
+        time.sleep(1.5)
+        return {"transcript": "(mock) please wave", "actions": ["wave"], "reply": "Hello!"}
+    from google.genai import types
+    response = get_client().models.generate_content(
+        model=MODEL,
+        contents=[PROMPT, types.Part.from_bytes(data=wav_bytes, mime_type="audio/wav")],
+        config=gen_config(),
+    )
+    return json.loads(response.text)
+
+
+def cloud_text(text: str) -> dict:
+    if MOCK:
+        time.sleep(1.0)
+        return {"transcript": text, "actions": ["wave"], "reply": "Hello!"}
+    prompt = PROMPT.replace("Listen to the audio clip", "Read the typed command below") + f"\n\nCommand: {text}"
+    response = get_client().models.generate_content(model=MODEL, contents=[prompt], config=gen_config())
+    return json.loads(response.text)
+
+
+# ------------------------------------------------------------------ helpers
+def pcm_to_wav(pcm: bytes, sample_rate: int) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sample_rate)
+        w.writeframes(pcm)
+    return buf.getvalue()
+
+
+LOG_FIELDS = ["timestamp", "mode", "tier", "rule", "edge_ms", "cloud_ms", "server_ms",
+              "confidence", "no_speech", "edge_transcript", "transcript", "actions",
+              "audio_file", "error"]
+
+
+def log_request(row: dict) -> None:
+    new_file = not LOG_FILE.exists()
+    with LOG_FILE.open("a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=LOG_FIELDS)
+        if new_file:
+            writer.writeheader()
+        writer.writerow({k: row.get(k, "") for k in LOG_FIELDS})
+
+
+def pick_mode(header_value):
+    m = (header_value or DEFAULT_MODE).strip().lower()
+    return m if m in MODES else DEFAULT_MODE
+
+
+@app.on_event("startup")
+async def warm_up():
+    if DEFAULT_MODE != "cloud":
+        await asyncio.to_thread(load_whisper)
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "default_mode": DEFAULT_MODE, "cloud_model": MODEL, "mock": MOCK,
+            "edge_model": WHISPER_MODEL, "edge_ready": _whisper is not None,
+            "edge_error": _whisper_error, "network_up": network_up()}
+
+
+# ------------------------------------------------------------- the pipeline
+async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav_bytes=None, text=None):
+    """Shared by /infer (audio) and /infer_text. Returns the response dict."""
+    t_start = time.perf_counter()
+    out = {"mode": mode, "tier": "", "rule": "", "edge_ms": 0, "cloud_ms": 0,
+           "confidence": "", "no_speech": "", "edge_transcript": "", "error": ""}
+    result = {"transcript": text or "", "actions": [], "reply": ""}
+
+    async def call_cloud():
+        t0 = time.perf_counter()
+        try:
+            if text is not None:
+                r = await asyncio.wait_for(asyncio.to_thread(cloud_text, text), CLOUD_TIMEOUT_S + 2)
+            else:
+                r = await asyncio.wait_for(asyncio.to_thread(cloud_audio, wav_bytes), CLOUD_TIMEOUT_S + 2)
+            return clean(r), ""
+        except Exception as e:
+            return None, f"{type(e).__name__}: {e}"[:200]
+        finally:
+            out["cloud_ms"] = round((time.perf_counter() - t0) * 1000)
+
+    if mode == "cloud":
+        out["tier"], out["rule"] = "cloud", "cloud-only"
+        r, err = await call_cloud()
+        if r is None:
+            result["reply"], out["error"] = "Cloud error", err
+        else:
+            result = r
+    else:
+        # ---- edge tier first
+        t0 = time.perf_counter()
+        try:
+            if text is not None:
+                tr, conf, nsp = text, 1.0, 0.0
+            else:
+                tr, conf, nsp = await asyncio.to_thread(edge_transcribe, pcm, sample_rate)
+            edge_ok = True
+        except Exception as e:
+            tr, conf, nsp, edge_ok = "", 0.0, 1.0, False
+            out["error"] = f"edge: {type(e).__name__}: {e}"[:200]
+        out["edge_ms"] = round((time.perf_counter() - t0) * 1000)
+        out["confidence"], out["no_speech"], out["edge_transcript"] = round(conf, 3), round(nsp, 3), tr
+
+        if not edge_ok:
+            # edge tier missing (faster-whisper not installed): degrade to cloud
+            decision = {"route": "cloud", "actions": [], "rule": "edge-unavailable", "reply": ""}
+        else:
+            net = await asyncio.to_thread(network_up) if mode == "adaptive" else False
+            decision = decide_after_edge(tr, conf, nsp, mode, net)
+        out["rule"] = decision["rule"]
+
+        if decision["route"] == "cloud":
+            out["tier"] = "cloud"
+            r, err = await call_cloud()
+            if r is None:
+                # cloud failed or timed out - never guess, do nothing
+                out["tier"], out["rule"] = "edge", decision["rule"] + "+cloud-failed"
+                result = {"transcript": tr, "actions": [], "reply": "Cloud failed: say it simply"}
+                out["error"] = (out["error"] + " | " if out["error"] else "") + err
+            else:
+                result = r
+        else:
+            out["tier"] = "edge" if decision["route"] == "edge" else "edge-reject"
+            result = {"transcript": tr, "actions": decision["actions"], "reply": decision["reply"]}
+
+    out["server_ms"] = round((time.perf_counter() - t_start) * 1000)
+    return {**result, **out}
+
+
+@app.post("/infer")
+async def infer(request: Request, x_sample_rate: int = Header(16000), x_mode: str = Header(None)):
+    pcm = await request.body()
+    if len(pcm) < 1000:
+        return JSONResponse({"error": "audio too short"}, status_code=400)
+    mode = pick_mode(x_mode)
+    wav_bytes = pcm_to_wav(pcm, x_sample_rate)
+    AUDIO_DIR.mkdir(exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    (AUDIO_DIR / f"{stamp}.wav").write_bytes(wav_bytes)
+
+    resp = await run_pipeline(mode, pcm=pcm, sample_rate=x_sample_rate, wav_bytes=wav_bytes)
+    log_request({**resp, "timestamp": datetime.now().isoformat(timespec="seconds"),
+                 "actions": " ".join(resp["actions"]), "audio_file": f"{stamp}.wav"})
+    print(f"[{resp['mode']:8}] {resp['tier']:11} {resp['rule']:28} "
+          f"{resp['server_ms']:5d} ms  heard {resp['transcript']!r} -> {resp['actions']}")
+    return resp
+
+
+@app.post("/infer_text")
+async def infer_text(request: Request, x_mode: str = Header(None)):
+    """Typed command (Serial Monitor text mode) - same scheduler, no audio."""
+    text = (await request.body()).decode("utf-8", errors="ignore").strip()[:200]
+    mode = pick_mode(x_mode)
+    resp = await run_pipeline(mode, text=text)
+    log_request({**resp, "timestamp": datetime.now().isoformat(timespec="seconds"),
+                 "actions": " ".join(resp["actions"]), "audio_file": ""})
+    print(f"[{resp['mode']:8}] {resp['tier']:11} {resp['rule']:28} "
+          f"{resp['server_ms']:5d} ms  typed {text!r} -> {resp['actions']}")
+    return resp
