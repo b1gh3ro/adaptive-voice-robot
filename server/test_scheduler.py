@@ -21,6 +21,8 @@ PARSE_CASES = [
     ("dance for me", ["look_left", "wave", "look_right", "wave", "nod", "center"], True),  # trick
     ("shake your head", ["look_left", "look_right", "look_left", "look_right", "center"], True),
     ("let's celebrate", ["raise_arm", "nod", "wave", "lower_arm"], True),
+    ("spin your arm", ["raise_arm", "lower_arm"] * 3, True),
+    ("do the windmill", ["raise_arm", "lower_arm"] * 3, True),
     ("wave three times", ["wave"], False),       # modifier the edge can't do
     ("it's all right now", [], False),           # "right" must not trigger look_right
 ]

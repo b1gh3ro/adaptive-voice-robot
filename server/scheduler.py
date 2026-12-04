@@ -46,11 +46,14 @@ GRAMMAR = [
     (r"\b(?:do\s+(?:a\s+)?)?danc(?:e|ing)\b", TRICK_DANCE := ["look_left", "wave", "look_right", "wave", "nod", "center"]),
     (r"\bshake\s+(?:your\s+|the\s+)?head\b", TRICK_SHAKE := ["look_left", "look_right", "look_left", "look_right", "center"]),
     (r"\bcelebrat(?:e|ion)\b|\bparty\b", TRICK_CELEBRATE := ["raise_arm", "nod", "wave", "lower_arm"]),
+    (r"\bwindmill\b|\bhelicopter\b|\b(?:spin|swing|flap)\s+(?:your\s+|the\s+)?(?:arm|hand)s?\b",
+     TRICK_WINDMILL := ["raise_arm", "lower_arm", "raise_arm", "lower_arm", "raise_arm", "lower_arm"]),
 ]
 TRICK_REPLIES = {
     tuple(TRICK_DANCE): "Let's dance!",
     tuple(TRICK_SHAKE): "Nope!",
     tuple(TRICK_CELEBRATE): "Woohoo!",
+    tuple(TRICK_WINDMILL): "Wheee!",
 }
 GRAMMAR = [(re.compile(p), a) for p, a in GRAMMAR]
 
@@ -60,7 +63,7 @@ FILLER = {
     "please", "can", "could", "would", "will", "you", "robot", "buddy", "hey",
     "ok", "okay", "the", "your", "to", "a", "now", "and", "then", "me", "at",
     "just", "kindly", "go", "it", "up", "for", "us", "also", "too", "quickly",
-    "let's", "lets",
+    "let's", "lets", "do",
 }
 
 CONF_MIN = 0.55          # edge confidence needed to act without the cloud
