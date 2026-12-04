@@ -38,7 +38,7 @@ If anyone at my evaluation asks *"why not just send everything to the cloud?"*, 
 - [ ] Record a proper dataset (simple / safety / complex / noise phrases) and run `evaluate.py` across all three modes: always-edge, always-cloud and adaptive
 - [ ] Charts: latency by mode, accuracy by category, false actions on noise, stop latency
 - [ ] A demo video: one edge command, one cloud command, and "stop"
-- [ ] Build the cardboard body (yes, really, cardboard)
+- [x] Build the cardboard body (yes, really, cardboard)
 
 ## And after Monday
 
@@ -46,3 +46,5 @@ If anyone at my evaluation asks *"why not just send everything to the cloud?"*, 
 - **Scheduler v2**: replace the hand-written thresholds with a **contextual bandit** that learns from `decision_log.csv` which tier to pick
 
 More soon. Probably at an unreasonable hour.
+
+→ [Post 9: It has a body now](09-it-has-a-body.md)
