@@ -17,7 +17,10 @@ PARSE_CASES = [
     ("look left and wave", ["look_left", "wave"], True),
     ("look around", ["look_left", "look_right", "center"], True),
     ("hello", ["wave"], True),
-    ("dance for me", [], False),                 # unknown -> not understood
+    ("do a backflip", [], False),                # unknown -> not understood
+    ("dance for me", ["look_left", "wave", "look_right", "wave", "nod", "center"], True),  # trick
+    ("shake your head", ["look_left", "look_right", "look_left", "look_right", "center"], True),
+    ("let's celebrate", ["raise_arm", "nod", "wave", "lower_arm"], True),
     ("wave three times", ["wave"], False),       # modifier the edge can't do
     ("it's all right now", [], False),           # "right" must not trigger look_right
 ]
@@ -30,9 +33,11 @@ DECIDE_CASES = [
     ("look left", 0.3, 0.8, "adaptive", True, "none", "R2"),     # probably noise
     ("look left", 0.9, 0.05, "adaptive", True, "edge", "R3"),
     ("look left", 0.3, 0.05, "adaptive", True, "cloud", "R4-cloud-low"),
-    ("dance for me", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-unknown"),
+    ("do a backflip", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-unknown"),
+    ("dance for me", 0.9, 0.05, "adaptive", True, "edge", "R3"),   # trick runs at the edge
     ("don't wave", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-negation"),
-    ("dance for me", 0.9, 0.05, "adaptive", False, "none", "R5"),  # offline: never guess
+    ("don't dance", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-negation"),
+    ("do a backflip", 0.9, 0.05, "adaptive", False, "none", "R5"),  # offline: never guess
     ("look left", 0.9, 0.05, "adaptive", False, "edge", "R3"),     # offline still works
     ("don't wave", 0.9, 0.05, "edge", False, "edge", "edge-only"), # baseline acts naively
 ]

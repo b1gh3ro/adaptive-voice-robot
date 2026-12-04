@@ -42,7 +42,16 @@ GRAMMAR = [
     (r"\bnod(?:s|ding)?\b|\bsay\s+yes\b|^yes$", ["nod"]),
     (r"\b(?:raise|lift)\s+(?:up\s+)?(?:the\s+|your\s+)?(?:arm|hand)\b|\b(?:arm|hand)s?\s+up\b|\bput\s+(?:your\s+|the\s+)?(?:arm|hand)\s+up\b|^up$", ["raise_arm"]),
     (r"\b(?:lower|drop)\s+(?:the\s+|your\s+)?(?:arm|hand)\b|\b(?:arm|hand)s?\s+down\b|\bput\s+(?:your\s+|the\s+)?(?:arm|hand)\s+down\b|^down$", ["lower_arm"]),
+    # Tricks: sequences of the basic moves (no firmware change needed)
+    (r"\b(?:do\s+(?:a\s+)?)?danc(?:e|ing)\b", TRICK_DANCE := ["look_left", "wave", "look_right", "wave", "nod", "center"]),
+    (r"\bshake\s+(?:your\s+|the\s+)?head\b", TRICK_SHAKE := ["look_left", "look_right", "look_left", "look_right", "center"]),
+    (r"\bcelebrat(?:e|ion)\b|\bparty\b", TRICK_CELEBRATE := ["raise_arm", "nod", "wave", "lower_arm"]),
 ]
+TRICK_REPLIES = {
+    tuple(TRICK_DANCE): "Let's dance!",
+    tuple(TRICK_SHAKE): "Nope!",
+    tuple(TRICK_CELEBRATE): "Woohoo!",
+}
 GRAMMAR = [(re.compile(p), a) for p, a in GRAMMAR]
 
 # Words that may appear around a command without changing its meaning.
@@ -51,6 +60,7 @@ FILLER = {
     "please", "can", "could", "would", "will", "you", "robot", "buddy", "hey",
     "ok", "okay", "the", "your", "to", "a", "now", "and", "then", "me", "at",
     "just", "kindly", "go", "it", "up", "for", "us", "also", "too", "quickly",
+    "let's", "lets",
 }
 
 CONF_MIN = 0.55          # edge confidence needed to act without the cloud
@@ -130,7 +140,7 @@ def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up):
 
     if understood and confidence >= CONF_MIN and not NEGATION_RE.search(t):
         return {"route": "edge", "actions": actions, "rule": "R3-edge-confident",
-                "reply": EDGE_REPLIES.get(actions[0], "OK")}
+                "reply": TRICK_REPLIES.get(tuple(actions), EDGE_REPLIES.get(actions[0], "OK"))}
 
     if network_up:
         why = ("negation" if NEGATION_RE.search(t)
