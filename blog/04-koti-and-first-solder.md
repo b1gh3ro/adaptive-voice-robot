@@ -43,6 +43,9 @@ The body is cardboard, and I'm committing to that publicly.
 
 Night time. Soldering header pins onto the INMP441, using a breadboard to hold the pins straight (a good trick).
 
+![Holding the freshly soldered INMP441 between two fingers, with the ESP32 and OLED wired up in the background](images/inmp441-solder-joints.jpg)
+*The INMP441, fresh off the iron. It's about the size of a fingernail. The tiny silver box in the middle is the actual microphone.*
+
 Most joints: fine.
 
 One joint: **a solder blob spilled onto the board's outer ring**, which is ground. A little trail of solder ran along the edge too.
