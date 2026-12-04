@@ -3,7 +3,7 @@ Record a small labelled test set with the laptop mic (about 10 minutes).
 
     python record_dataset.py              # 2 takes of every phrase
     python record_dataset.py --takes 3    # more data
-    python record_dataset.py --speaker benedict   # each teammate can add takes
+    python record_dataset.py --speaker guest      # add takes from another voice
 
 Saves  dataset/<label>__<speaker>_<n>.wav  and appends to  dataset/labels.csv.
 Then run evaluate.py to compare adaptive vs always-edge vs always-cloud.
@@ -12,14 +12,10 @@ Re-running adds more takes; it never deletes anything.
 
 import argparse
 import csv
-import wave
 from pathlib import Path
 
-import numpy as np
-import sounddevice as sd
+from client_common import RATE, record, wav_bytes
 
-RATE = 16000
-SECONDS = 2.5
 DATA = Path(__file__).parent / "dataset"
 
 # (what to say, expected actions, category)
@@ -86,14 +82,8 @@ def main():
                 if cmd == "s":
                     continue
                 print("  Recording...")
-                audio = sd.rec(int(SECONDS * RATE), samplerate=RATE, channels=1, dtype="int16")
-                sd.wait()
-                peak = int(np.abs(audio).max())
-                with wave.open(str(DATA / name), "wb") as wf:
-                    wf.setnchannels(1)
-                    wf.setsampwidth(2)
-                    wf.setframerate(RATE)
-                    wf.writeframes(audio.tobytes())
+                audio, peak = record()
+                (DATA / name).write_bytes(wav_bytes(audio.tobytes(), RATE))
                 w.writerow([name, phrase, expected, category, args.speaker])
                 f.flush()
                 print(f"  saved {name}  (peak {peak})")

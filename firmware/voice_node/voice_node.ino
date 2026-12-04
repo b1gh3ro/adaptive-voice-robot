@@ -188,7 +188,7 @@ int32_t recordAudio() {
 }
 
 // ---------- Robot actions ----------
-// Must match ALLOWED_ACTIONS in server/server.py
+// Must match ALLOWED_ACTIONS in server/scheduler.py
 void doAction(const String& action) {
   Serial.println("Action: " + action);
   if (action == "stop" || action == "center") {

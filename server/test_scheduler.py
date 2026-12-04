@@ -57,6 +57,11 @@ def main():
         ok = d["route"] == route and d["rule"].startswith(rule)
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {mode:8} net={net!s:5} {text!r:22} -> {d['route']:5} {d['rule']}")
+    for text, reply in [("dance for me", "Let's dance!"), ("look left", "Looking left.")]:
+        got = decide_after_edge(text, 0.9, 0.05, "adaptive", True)["reply"]
+        ok = got == reply
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  reply for {text!r} -> {got!r}")
     print(f"\n{'ALL PASSED' if not fails else f'{fails} FAILED'}")
     raise SystemExit(1 if fails else 0)
 

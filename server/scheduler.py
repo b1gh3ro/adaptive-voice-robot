@@ -42,20 +42,23 @@ GRAMMAR = [
     (r"\bnod(?:s|ding)?\b|\bsay\s+yes\b|^yes$", ["nod"]),
     (r"\b(?:raise|lift)\s+(?:up\s+)?(?:the\s+|your\s+)?(?:arm|hand)\b|\b(?:arm|hand)s?\s+up\b|\bput\s+(?:your\s+|the\s+)?(?:arm|hand)\s+up\b|^up$", ["raise_arm"]),
     (r"\b(?:lower|drop)\s+(?:the\s+|your\s+)?(?:arm|hand)\b|\b(?:arm|hand)s?\s+down\b|\bput\s+(?:your\s+|the\s+)?(?:arm|hand)\s+down\b|^down$", ["lower_arm"]),
-    # Tricks: sequences of the basic moves (no firmware change needed)
-    (r"\b(?:do\s+(?:a\s+)?)?danc(?:e|ing)\b", TRICK_DANCE := ["look_left", "wave", "look_right", "wave", "nod", "center"]),
-    (r"\bshake\s+(?:your\s+|the\s+)?head\b", TRICK_SHAKE := ["look_left", "look_right", "look_left", "look_right", "center"]),
-    (r"\bcelebrat(?:e|ion)\b|\bparty\b", TRICK_CELEBRATE := ["raise_arm", "nod", "wave", "lower_arm"]),
-    (r"\bwindmill\b|\bhelicopter\b|\b(?:spin|swing|flap)\s+(?:your\s+|the\s+)?(?:arm|hand)s?\b",
-     TRICK_WINDMILL := ["raise_arm", "lower_arm", "raise_arm", "lower_arm", "raise_arm", "lower_arm"]),
 ]
-TRICK_REPLIES = {
-    tuple(TRICK_DANCE): "Let's dance!",
-    tuple(TRICK_SHAKE): "Nope!",
-    tuple(TRICK_CELEBRATE): "Woohoo!",
-    tuple(TRICK_WINDMILL): "Wheee!",
-}
-GRAMMAR = [(re.compile(p), a) for p, a in GRAMMAR]
+
+# Tricks: named sequences of the basic moves above. The ESP32 runs an action list in
+# order, so a new trick needs no firmware change - just a row here.
+TRICKS = [
+    # (pattern, actions, OLED reply)
+    (r"\b(?:do\s+(?:a\s+)?)?danc(?:e|ing)\b",
+     ["look_left", "wave", "look_right", "wave", "nod", "center"], "Let's dance!"),
+    (r"\bshake\s+(?:your\s+|the\s+)?head\b",
+     ["look_left", "look_right", "look_left", "look_right", "center"], "Nope!"),
+    (r"\bcelebrat(?:e|ion)\b|\bparty\b",
+     ["raise_arm", "nod", "wave", "lower_arm"], "Woohoo!"),
+    (r"\bwindmill\b|\bhelicopter\b|\b(?:spin|swing|flap)\s+(?:your\s+|the\s+)?(?:arm|hand)s?\b",
+     ["raise_arm", "lower_arm"] * 3, "Wheee!"),
+]
+TRICK_REPLIES = {tuple(actions): reply for _, actions, reply in TRICKS}
+GRAMMAR = [(re.compile(p), a) for p, a in GRAMMAR + [(p, a) for p, a, _ in TRICKS]]
 
 # Words that may appear around a command without changing its meaning.
 # Any OTHER leftover word means "the edge does not fully understand this".
@@ -74,6 +77,11 @@ EDGE_REPLIES = {
     "look_right": "Looking right.", "raise_arm": "Arm up!", "lower_arm": "Arm down.",
     "wave": "Hello!", "nod": "Yes!",
 }
+
+
+def edge_reply(actions) -> str:
+    """Short OLED text for actions run at the edge."""
+    return TRICK_REPLIES.get(tuple(actions)) or EDGE_REPLIES.get(actions[0], "OK")
 
 
 def normalise(text: str) -> str:
@@ -133,7 +141,7 @@ def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up):
         # Baseline "always edge": run whatever the grammar finds, no gating.
         if actions:
             return {"route": "edge", "actions": actions, "rule": "edge-only",
-                    "reply": EDGE_REPLIES.get(actions[0], "OK")}
+                    "reply": edge_reply(actions)}
         return {"route": "none", "actions": [], "rule": "edge-only-no-match",
                 "reply": "Sorry, I can't do that"}
 
@@ -143,7 +151,7 @@ def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up):
 
     if understood and confidence >= CONF_MIN and not NEGATION_RE.search(t):
         return {"route": "edge", "actions": actions, "rule": "R3-edge-confident",
-                "reply": TRICK_REPLIES.get(tuple(actions), EDGE_REPLIES.get(actions[0], "OK"))}
+                "reply": edge_reply(actions)}
 
     if network_up:
         why = ("negation" if NEGATION_RE.search(t)

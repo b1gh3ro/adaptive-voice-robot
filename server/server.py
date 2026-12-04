@@ -17,22 +17,23 @@ Run (Windows PowerShell):
     python -m uvicorn server:app --host 0.0.0.0 --port 8000
 
 Options:
-    $env:MODE="cloud"            # change the default mode
-    $env:WHISPER_MODEL="tiny.en" # faster, less accurate (default base.en)
-    $env:MOCK="1"                # fake cloud answers, no API key needed
+    $env:MODE="cloud"                    # change the default mode
+    $env:GEMINI_MODEL="gemini-2.5-flash" # primary cloud model
+    $env:GEMINI_FALLBACK="a,b"           # models tried next if the primary is overloaded (503/504/429/404)
+    $env:CLOUD_TIMEOUT_S="10"            # per-model timeout
+    $env:WHISPER_MODEL="tiny.en"         # faster, less accurate (default base.en)
+    $env:MOCK="1"                        # fake cloud answers, no API key needed
 
-Every request is logged to decision_log.csv (tier, rule, latencies, confidence).
+Every request is logged to decision_log.csv (tier, rule, latencies, confidence, cloud model).
 """
 
 import asyncio
 import csv
-import io
 import json
 import math
 import os
 import socket
 import time
-import wave
 from datetime import datetime
 from pathlib import Path
 
@@ -40,9 +41,12 @@ import numpy as np
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 
+from client_common import wav_bytes
 from scheduler import ALLOWED_ACTIONS, clean, decide_after_edge
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+FALLBACK = os.environ.get("GEMINI_FALLBACK", "gemini-2.5-flash,gemini-3.5-flash-lite")
+CLOUD_MODELS = list(dict.fromkeys([MODEL] + [m.strip() for m in FALLBACK.split(",") if m.strip()]))
 MOCK = os.environ.get("MOCK", "0") == "1"
 DEFAULT_MODE = os.environ.get("MODE", "adaptive")
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "base.en")
@@ -142,53 +146,63 @@ def network_up() -> bool:
     return _net["up"]
 
 
-def gen_config():
+def gen_config(model: str):
     from google.genai import types
     cfg = dict(response_mime_type="application/json", temperature=0)
-    if "2.5" in MODEL:   # thinking off: ~2-5x faster for this short task
+    if "2.5" in model:   # thinking off: ~2-5x faster for this short task
         cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
     return types.GenerateContentConfig(**cfg)
 
 
-def cloud_audio(wav_bytes: bytes) -> dict:
+def _worth_trying_next_model(e: Exception) -> bool:
+    """Overloaded (503), timed out (504), rate-limited (429) or retired (404) -> try the next model.
+    Bad request or bad key (400/401/403) would fail the same way on every model."""
+    return getattr(e, "code", None) not in (400, 401, 403)
+
+
+def ask_cloud(contents) -> tuple:
+    """Try each model in CLOUD_MODELS in order. Returns (parsed JSON, model that answered)."""
+    errors = []
+    for model in CLOUD_MODELS:
+        try:
+            response = get_client().models.generate_content(model=model, contents=contents,
+                                                            config=gen_config(model))
+            return json.loads(response.text), model
+        except Exception as e:
+            errors.append(f"{model}: {type(e).__name__}: {e}"[:160])
+            print("[cloud]", errors[-1])
+            if not _worth_trying_next_model(e):
+                break
+    raise RuntimeError(" | ".join(errors))
+
+
+def cloud(*, text=None, wav=None) -> tuple:
+    """Typed text or a WAV clip -> (result dict, model name)."""
     if MOCK:
-        time.sleep(1.5)
-        return {"transcript": "(mock) please wave", "actions": ["wave"], "reply": "Hello!"}
+        time.sleep(1.0 if text is not None else 1.5)
+        return {"transcript": text or "(mock) please wave", "actions": ["wave"], "reply": "Hello!"}, "mock"
+    if text is not None:
+        prompt = PROMPT.replace("Listen to the audio clip", "Read the typed command below")
+        return ask_cloud([prompt + f"\n\nCommand: {text}"])
     from google.genai import types
-    response = get_client().models.generate_content(
-        model=MODEL,
-        contents=[PROMPT, types.Part.from_bytes(data=wav_bytes, mime_type="audio/wav")],
-        config=gen_config(),
-    )
-    return json.loads(response.text)
+    return ask_cloud([PROMPT, types.Part.from_bytes(data=wav, mime_type="audio/wav")])
 
 
-def cloud_text(text: str) -> dict:
-    if MOCK:
-        time.sleep(1.0)
-        return {"transcript": text, "actions": ["wave"], "reply": "Hello!"}
-    prompt = PROMPT.replace("Listen to the audio clip", "Read the typed command below") + f"\n\nCommand: {text}"
-    response = get_client().models.generate_content(model=MODEL, contents=[prompt], config=gen_config())
-    return json.loads(response.text)
-
-
-# ------------------------------------------------------------------ helpers
-def pcm_to_wav(pcm: bytes, sample_rate: int) -> bytes:
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(sample_rate)
-        w.writeframes(pcm)
-    return buf.getvalue()
-
-
-LOG_FIELDS = ["timestamp", "mode", "tier", "rule", "edge_ms", "cloud_ms", "server_ms",
+# ------------------------------------------------------------------ logging
+LOG_FIELDS = ["timestamp", "mode", "tier", "rule", "edge_ms", "cloud_ms", "cloud_model", "server_ms",
               "confidence", "no_speech", "edge_transcript", "transcript", "actions",
               "audio_file", "error"]
+_log_checked = False
 
 
 def log_request(row: dict) -> None:
+    global _log_checked
+    if not _log_checked and LOG_FILE.exists():   # columns changed? keep the old file, start a new one
+        with LOG_FILE.open(encoding="utf-8") as f:
+            old_header = f.readline().strip().split(",")
+        if old_header != LOG_FIELDS:
+            LOG_FILE.rename(LOG_FILE.with_name(f"decision_log_{datetime.now():%Y%m%d_%H%M%S}.csv"))
+    _log_checked = True
     new_file = not LOG_FILE.exists()
     with LOG_FILE.open("a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=LOG_FIELDS)
@@ -210,29 +224,28 @@ async def warm_up():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "default_mode": DEFAULT_MODE, "cloud_model": MODEL, "mock": MOCK,
+    return {"ok": True, "default_mode": DEFAULT_MODE, "cloud_models": CLOUD_MODELS, "mock": MOCK,
             "edge_model": WHISPER_MODEL, "edge_ready": _whisper is not None,
             "edge_error": _whisper_error, "network_up": network_up()}
 
 
 # ------------------------------------------------------------- the pipeline
-async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav_bytes=None, text=None):
+async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None):
     """Shared by /infer (audio) and /infer_text. Returns the response dict."""
     t_start = time.perf_counter()
-    out = {"mode": mode, "tier": "", "rule": "", "edge_ms": 0, "cloud_ms": 0,
+    out = {"mode": mode, "tier": "", "rule": "", "edge_ms": 0, "cloud_ms": 0, "cloud_model": "",
            "confidence": "", "no_speech": "", "edge_transcript": "", "error": ""}
     result = {"transcript": text or "", "actions": [], "reply": ""}
 
     async def call_cloud():
         t0 = time.perf_counter()
+        budget = CLOUD_TIMEOUT_S * len(CLOUD_MODELS) + 2     # every model gets its own timeout
         try:
-            if text is not None:
-                r = await asyncio.wait_for(asyncio.to_thread(cloud_text, text), CLOUD_TIMEOUT_S + 2)
-            else:
-                r = await asyncio.wait_for(asyncio.to_thread(cloud_audio, wav_bytes), CLOUD_TIMEOUT_S + 2)
+            r, out["cloud_model"] = await asyncio.wait_for(
+                asyncio.to_thread(cloud, text=text, wav=wav), budget)
             return clean(r), ""
         except Exception as e:
-            return None, f"{type(e).__name__}: {e}"[:200]
+            return None, f"{type(e).__name__}: {e}"[:300]
         finally:
             out["cloud_ms"] = round((time.perf_counter() - t0) * 1000)
 
@@ -284,33 +297,32 @@ async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav_bytes=None, tex
     return {**result, **out}
 
 
+def finish(resp: dict, source: str, audio_file: str = "") -> dict:
+    """Log one request to decision_log.csv and the console."""
+    log_request({**resp, "timestamp": datetime.now().isoformat(timespec="seconds"),
+                 "actions": " ".join(resp["actions"]), "audio_file": audio_file})
+    via = f" via {resp['cloud_model']}" if resp.get("cloud_model") else ""
+    print(f"[{resp['mode']:8}] {resp['tier']:11} {resp['rule']:28} "
+          f"{resp['server_ms']:5d} ms  {source} -> {resp['actions']}{via}")
+    return resp
+
+
 @app.post("/infer")
 async def infer(request: Request, x_sample_rate: int = Header(16000), x_mode: str = Header(None)):
     pcm = await request.body()
     if len(pcm) < 1000:
         return JSONResponse({"error": "audio too short"}, status_code=400)
-    mode = pick_mode(x_mode)
-    wav_bytes = pcm_to_wav(pcm, x_sample_rate)
+    wav = wav_bytes(pcm, x_sample_rate)
     AUDIO_DIR.mkdir(exist_ok=True)
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    (AUDIO_DIR / f"{stamp}.wav").write_bytes(wav_bytes)
-
-    resp = await run_pipeline(mode, pcm=pcm, sample_rate=x_sample_rate, wav_bytes=wav_bytes)
-    log_request({**resp, "timestamp": datetime.now().isoformat(timespec="seconds"),
-                 "actions": " ".join(resp["actions"]), "audio_file": f"{stamp}.wav"})
-    print(f"[{resp['mode']:8}] {resp['tier']:11} {resp['rule']:28} "
-          f"{resp['server_ms']:5d} ms  heard {resp['transcript']!r} -> {resp['actions']}")
-    return resp
+    name = f"{datetime.now():%Y%m%d_%H%M%S_%f}.wav"
+    (AUDIO_DIR / name).write_bytes(wav)
+    resp = await run_pipeline(pick_mode(x_mode), pcm=pcm, sample_rate=x_sample_rate, wav=wav)
+    return finish(resp, f"heard {resp['transcript']!r}", name)
 
 
 @app.post("/infer_text")
 async def infer_text(request: Request, x_mode: str = Header(None)):
-    """Typed command (Serial Monitor text mode) - same scheduler, no audio."""
+    """Typed command (Serial Monitor text mode or laptop_mic --type) - same scheduler, no audio."""
     text = (await request.body()).decode("utf-8", errors="ignore").strip()[:200]
-    mode = pick_mode(x_mode)
-    resp = await run_pipeline(mode, text=text)
-    log_request({**resp, "timestamp": datetime.now().isoformat(timespec="seconds"),
-                 "actions": " ".join(resp["actions"]), "audio_file": ""})
-    print(f"[{resp['mode']:8}] {resp['tier']:11} {resp['rule']:28} "
-          f"{resp['server_ms']:5d} ms  typed {text!r} -> {resp['actions']}")
-    return resp
+    resp = await run_pipeline(pick_mode(x_mode), text=text)
+    return finish(resp, f"typed {text!r}")

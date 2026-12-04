@@ -14,13 +14,12 @@ after every request that used the cloud. If you see 429 errors, raise --delay.
 
 import argparse
 import csv
-import json
 import statistics
 import time
-import urllib.request
-import wave
 from datetime import datetime
 from pathlib import Path
+
+from client_common import DEFAULT_SERVER, read_wav, send_audio
 
 HERE = Path(__file__).parent
 DATA = HERE / "dataset"
@@ -29,16 +28,10 @@ MODES = ["cloud", "edge", "adaptive"]
 NAMES = {"cloud": "Always-cloud", "edge": "Always-edge", "adaptive": "Adaptive (ours)"}
 
 
-def send(url, wav_path, mode):
-    with wave.open(str(wav_path), "rb") as w:
-        rate = w.getframerate()
-        pcm = w.readframes(w.getnframes())
-    req = urllib.request.Request(url, data=pcm, method="POST", headers={
-        "Content-Type": "application/octet-stream", "X-Sample-Rate": str(rate), "X-Mode": mode})
-    t0 = time.perf_counter()
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        body = json.loads(resp.read())
-    body["client_ms"] = round((time.perf_counter() - t0) * 1000)
+def send(server, wav_path, mode):
+    pcm, rate = read_wav(wav_path)
+    body, ms = send_audio(server, pcm, rate, mode)
+    body["client_ms"] = ms
     return body
 
 
@@ -101,7 +94,7 @@ def summarise(rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default="http://192.168.1.4:8000/infer")
+    ap.add_argument("--server", "--url", dest="url", default=DEFAULT_SERVER)
     ap.add_argument("--delay", type=float, default=6.0, help="seconds to wait after a cloud call")
     ap.add_argument("--modes", default=",".join(MODES))
     args = ap.parse_args()

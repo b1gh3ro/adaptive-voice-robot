@@ -3,71 +3,75 @@ Laptop-mic mode: use the laptop's microphone instead of the INMP441.
 
     laptop mic -> server.py (scheduler: edge or cloud) -> actions -> ESP32 -> OLED + servos
 
-Setup (once):
-    pip install sounddevice numpy
 Run (server.py must already be running in another terminal):
-    python laptop_mic.py --esp 192.168.1.25
-    python laptop_mic.py --esp 192.168.1.25 --mode cloud     # force a baseline for the demo
+    python laptop_mic.py --esp 192.168.1.25                  # adaptive (the server's default)
+    python laptop_mic.py --esp 192.168.1.25 --mode edge      # always-edge baseline
+    python laptop_mic.py --esp 192.168.1.25 --mode cloud     # always-cloud baseline
+    python laptop_mic.py --esp 192.168.1.25 --type           # type commands (noisy-room backup)
 The ESP32's IP is shown on its OLED after it connects to Wi-Fi.
+Server address: --server, or $env:ROBOT_SERVER (see client_common.py).
 """
 
 import argparse
-import json
-import time
 import urllib.parse
 import urllib.request
 
-import numpy as np
-import sounddevice as sd
+from client_common import DEFAULT_SERVER, RATE, SECONDS, record, send_audio, send_text
 
-RATE = 16000
-SECONDS = 2.5
+
+def send_to_esp(esp: str, result: dict, total_ms: int) -> None:
+    query = urllib.parse.urlencode({
+        "a": ",".join(result.get("actions", [])),
+        "t": result.get("transcript", "")[:60],
+        "k": f"{result.get('tier', '?')} {total_ms}ms",      # shown on the OLED's bottom line
+    })
+    try:
+        urllib.request.urlopen(f"http://{esp}/do?{query}", timeout=5).read()
+        print("Sent to ESP32.")
+    except Exception as e:
+        print("Could not reach the ESP32:", e, "- check the IP on the OLED and that both are on the same Wi-Fi")
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--esp", help="ESP32 IP address shown on the OLED (omit to test without the ESP32)")
-    parser.add_argument("--server", default="http://192.168.1.4:8000/infer")
+    parser.add_argument("--server", default=DEFAULT_SERVER)
     parser.add_argument("--mode", choices=["adaptive", "edge", "cloud"], default=None,
                         help="override the server's mode for these requests")
+    parser.add_argument("--type", action="store_true",
+                        help="type commands instead of speaking (backup for noisy rooms; same scheduler, no Whisper)")
     args = parser.parse_args()
 
-    print(f"Laptop-mic mode ({args.mode or 'server default'}). Press Enter, then speak for 2.5 s. Ctrl+C to quit.")
+    how = "Type a command and press Enter" if args.type else f"Press Enter, then speak for {SECONDS} s"
+    print(f"[{(args.mode or 'adaptive').upper()}] {how}. Ctrl+C to quit.")
     while True:
-        input("\n[Enter] to talk ")
-        print("Listening...")
-        audio = sd.rec(int(SECONDS * RATE), samplerate=RATE, channels=1, dtype="int16")
-        sd.wait()
-        print(f"Peak level: {int(np.abs(audio).max())} (should be in the thousands when you speak)")
-
-        headers = {"Content-Type": "application/octet-stream", "X-Sample-Rate": str(RATE)}
-        if args.mode:
-            headers["X-Mode"] = args.mode
-        t0 = time.perf_counter()
-        req = urllib.request.Request(args.server, data=audio.tobytes(), headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                result = json.loads(resp.read())
+            if args.type:
+                text = input("\nCommand> ").strip()
+                if not text:
+                    continue
+                result, ms = send_text(args.server, text, args.mode)
+            else:
+                input("\n[Enter] to talk ")
+                print("Listening...")
+                audio, peak = record()
+                print(f"Peak level: {peak} (should be in the thousands when you speak)")
+                result, ms = send_audio(args.server, audio.tobytes(), RATE, args.mode)
+        except (EOFError, KeyboardInterrupt):
+            print("\nBye.")
+            return
         except Exception as e:
             print("Server problem:", e, "- check the server terminal for errors, then try again")
             continue
-        ai_ms = (time.perf_counter() - t0) * 1000
-        tier = result.get("tier", "?")
-        print(f"Heard: {result.get('transcript')!r} -> actions {result.get('actions')}")
-        print(f"Tier: {tier.upper()}  rule: {result.get('rule', '')}  "
-              f"(edge {result.get('edge_ms', 0)} ms, cloud {result.get('cloud_ms', 0)} ms, total {ai_ms:.0f} ms)")
 
+        model = f" via {result['cloud_model']}" if result.get("cloud_model") else ""
+        print(f"Heard: {result.get('transcript')!r} -> actions {result.get('actions')}")
+        print(f"Tier: {result.get('tier', '?').upper()}{model}  rule: {result.get('rule', '')}  "
+              f"(edge {result.get('edge_ms', 0)} ms, cloud {result.get('cloud_ms', 0)} ms, total {ms} ms)")
+        if result.get("reply"):
+            print(f"Robot says: {result['reply']}")
         if args.esp:
-            query = urllib.parse.urlencode({
-                "a": ",".join(result.get("actions", [])),
-                "t": result.get("transcript", "")[:60],
-                "k": f"{tier} {ai_ms:.0f}ms",      # shown on the OLED's bottom line
-            })
-            try:
-                urllib.request.urlopen(f"http://{args.esp}/do?{query}", timeout=5).read()
-                print(f"Sent to ESP32. Total: {(time.perf_counter() - t0) * 1000:.0f} ms")
-            except Exception as e:
-                print("Could not reach the ESP32:", e, "- check the IP on the OLED and that both are on the same Wi-Fi")
+            send_to_esp(args.esp, result, ms)
 
 
 if __name__ == "__main__":
