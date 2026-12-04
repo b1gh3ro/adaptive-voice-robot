@@ -18,7 +18,7 @@ Debugging stories are the most honest part of any project, so here's my full lis
 - **`MOCK=1` doesn't work in PowerShell.** That's bash syntax. PowerShell wants `$env:MOCK="1"`.
 
 ![PowerShell: MOCK=1 is not recognized as the name of a cmdlet, function, script file or operable program](images/powershell-mock-error.png)
-*Mistake number one, about four minutes in.*
+*Mistake number one.*
 
 - **I ran the server in WSL by accident.** WSL has its own network, so the ESP32 couldn't reach it. Moved it to plain PowerShell.
 - **`ip a` in WSL gave me the wrong IP.** The real one comes from `ipconfig` on Windows.

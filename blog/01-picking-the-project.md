@@ -17,7 +17,7 @@ I wanted something with real computer-science depth. Not a website with a model 
 Funny how the parts drawer decides things. I'd bought a pile of hardware for a robot build that never happened: **8 MG90S servos**, **INMP441 microphones**, an **SSD1306 OLED**, and a plain **ESP32**.
 
 ![Online order summary: berg strips, soldering iron, flux, solder, heat shrink, jumper wires, XL4015, ESP32, OLED, 8 MG90S servos, 2 ESP32-C3 boards, PAM8403 amplifiers and 2 INMP441 mics, total Rs 3,062](images/parts-order-summary.png)
-*The order that started it all: ₹3,062. Eight servos for ₹980 felt like a bargain at the time. I had no plan for them yet.*
+*The order that started it all: ₹3,062. Eight servos for ₹980, bought for a robot that never got built.*
 
 Servos + mic + screen + Wi-Fi chip… that's a robot you can *talk* to.
 
