@@ -38,4 +38,4 @@ I set up a **risk ladder**: a list of milestones where each step is already a pa
 4. Device tier on the ESP32 (planned)
 5. A learning scheduler, a contextual bandit (after the first evaluation)
 
-→ [Post 4: Shopping in Koti and my first solder joint](04-koti-and-first-solder.md)
+→ [Post 4: Shopping in Koti and soldering the mic](04-koti-and-soldering-the-mic.md)

@@ -22,11 +22,7 @@ Debugging stories are the most honest part of any project, so here's my full lis
 
 - **I ran the server in WSL by accident.** WSL has its own network, so the ESP32 couldn't reach it. Moved it to plain PowerShell.
 - **`ip a` in WSL gave me the wrong IP.** The real one comes from `ipconfig` on Windows.
-- **The ArduinoJson library wasn't installed.** Compile error, a moment of panic, Library Manager. Where I then searched for "adruinojson" and wondered why nothing showed up.
-
-<img src="images/arduinojson-typo.png" width="300" alt="Arduino Library Manager search box containing the typo adruinojson, with no results">
-
-*Zero results. Spelling matters.*
+- **The ArduinoJson library wasn't installed.** Compile error; installed it from the Library Manager.
 
 - **The BOOT button kept pressing itself.** The ESP32 sent silent audio to the server in an endless loop: `peak level 0`, send it anyway, get "Sorry, try again" back, repeat. (I fixed it properly later; see post 5.)
 

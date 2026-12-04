@@ -1,22 +1,22 @@
-# 4. Shopping in Koti, and my first solder joint
+# 4. Shopping in Koti, and soldering the mic
 
 ## Gujarati Galli
 
-If you're in Hyderabad and need electronic components, go to **Gujarati Galli in Koti**. Not CTC in Secunderabad, which is mostly computer parts. Learned that one the efficient way: by asking first.
+If you're in Hyderabad and need electronic components, go to **Gujarati Galli in Koti**. Not CTC in Secunderabad, which is mostly computer parts.
 
 **Bought:**
 - INMP441 microphone
 - Female-to-female jumper wires
-- A DC adapter (unlabelled 🙃) and a DC jack
+- A DC adapter (unlabelled) and a DC jack
 
 <p>
 <img src="images/koti-inmp441-packet.jpg" width="49%" alt="An INMP441 microphone in an anti-static packet with yellow header pins, held over a shop counter, with rainbow jumper wires beside it">
 <img src="images/koti-haul.jpg" width="49%" alt="On a glass shop counter: a black DC adapter with a barrel plug, the INMP441 packet and a bundle of female-to-female jumper wires">
 </p>
 
-*Left: the INMP441, about the size of a coin, with its header pins in the bag. Right: the haul, on the counter. Note the complete absence of any label on that adapter.*
+*Left: the INMP441, about the size of a coin, with its header pins in the bag. Right: the haul, on the counter.*
 
-The DC jack turned out to be a panel-mount one with solder tabs, not the screw-terminal kind I wanted. Fine. More soldering practice.
+The DC jack turned out to be a panel-mount one with solder tabs, not the screw-terminal kind, so it needs soldering too.
 
 <img src="images/dc-jack.jpg" width="360" alt="A panel-mount DC barrel jack with two solder tabs held in fingers, next to the adapter cable">
 
@@ -48,9 +48,9 @@ A **desk robot**, no legs, because see post 1 for my opinion on gait tuning.
    └─────────────────────┘
 ```
 
-The body is cardboard, and I'm committing to that publicly.
+The body is cardboard for now.
 
-## First solder joint(s)
+## Soldering the mic
 
 Night time. Soldering header pins onto the INMP441, using a breadboard to hold the pins straight (a good trick: push the long ends of the pins into the breadboard, drop the board on top, and everything stays square while you solder).
 

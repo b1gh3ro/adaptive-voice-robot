@@ -156,7 +156,7 @@ The long version is below, including the parts where things caught fire. Figurat
 1. [From "what even is a major project?" to an idea](#post-1)
 2. [Version zero: send everything to the cloud and hope](#post-2)
 3. [Is my final-year project even original?](#post-3)
-4. [Shopping in Koti, and my first solder joint](#post-4)
+4. [Shopping in Koti, and soldering the mic](#post-4)
 5. [RIP INMP441: the microphone that heard nothing (and the AI that heard "stop" anyway)](#post-5)
 6. [Three tiers, one scheduler, and why "don't look left" is a trap](#post-6)
 7. [The edge wakes up: 0.5 seconds vs 10](#post-7)
@@ -249,11 +249,7 @@ Debugging stories are the most honest part of any project, so here's my full lis
 
 - **I ran the server in WSL by accident.** WSL has its own network, so the ESP32 couldn't reach it. Moved it to plain PowerShell.
 - **`ip a` in WSL gave me the wrong IP.** The real one comes from `ipconfig` on Windows.
-- **The ArduinoJson library wasn't installed.** Compile error, a moment of panic, Library Manager. Where I then searched for "adruinojson" and wondered why nothing showed up.
-
-<img src="blog/images/arduinojson-typo.png" width="300" alt="Arduino Library Manager search box containing the typo adruinojson, with no results">
-
-*Zero results. Spelling matters.*
+- **The ArduinoJson library wasn't installed.** Compile error; installed it from the Library Manager.
 
 - **The BOOT button kept pressing itself.** The ESP32 sent silent audio to the server in an endless loop: `peak level 0`, send it anyway, get "Sorry, try again" back, repeat. (I fixed it properly later; see post 5.)
 
@@ -351,7 +347,7 @@ I set up a **risk ladder**: a list of milestones where each step is already a pa
 4. Device tier on the ESP32 (planned)
 5. A learning scheduler, a contextual bandit (after the first evaluation)
 
-→ [Post 4: Shopping in Koti and my first solder joint](#post-4)
+→ [Post 4: Shopping in Koti and soldering the mic](#post-4)
 
 [↑ Back to build log contents](#build-log)
 
@@ -359,25 +355,25 @@ I set up a **risk ladder**: a list of milestones where each step is already a pa
 
 <a id="post-4"></a>
 
-### 4. Shopping in Koti, and my first solder joint
+### 4. Shopping in Koti, and soldering the mic
 
 #### Gujarati Galli
 
-If you're in Hyderabad and need electronic components, go to **Gujarati Galli in Koti**. Not CTC in Secunderabad, which is mostly computer parts. Learned that one the efficient way: by asking first.
+If you're in Hyderabad and need electronic components, go to **Gujarati Galli in Koti**. Not CTC in Secunderabad, which is mostly computer parts.
 
 **Bought:**
 - INMP441 microphone
 - Female-to-female jumper wires
-- A DC adapter (unlabelled 🙃) and a DC jack
+- A DC adapter (unlabelled) and a DC jack
 
 <p>
 <img src="blog/images/koti-inmp441-packet.jpg" width="49%" alt="An INMP441 microphone in an anti-static packet with yellow header pins, held over a shop counter, with rainbow jumper wires beside it">
 <img src="blog/images/koti-haul.jpg" width="49%" alt="On a glass shop counter: a black DC adapter with a barrel plug, the INMP441 packet and a bundle of female-to-female jumper wires">
 </p>
 
-*Left: the INMP441, about the size of a coin, with its header pins in the bag. Right: the haul, on the counter. Note the complete absence of any label on that adapter.*
+*Left: the INMP441, about the size of a coin, with its header pins in the bag. Right: the haul, on the counter.*
 
-The DC jack turned out to be a panel-mount one with solder tabs, not the screw-terminal kind I wanted. Fine. More soldering practice.
+The DC jack turned out to be a panel-mount one with solder tabs, not the screw-terminal kind, so it needs soldering too.
 
 <img src="blog/images/dc-jack.jpg" width="360" alt="A panel-mount DC barrel jack with two solder tabs held in fingers, next to the adapter cable">
 
@@ -409,9 +405,9 @@ A **desk robot**, no legs, because see post 1 for my opinion on gait tuning.
    └─────────────────────┘
 ```
 
-The body is cardboard, and I'm committing to that publicly.
+The body is cardboard for now.
 
-#### First solder joint(s)
+#### Soldering the mic
 
 Night time. Soldering header pins onto the INMP441, using a breadboard to hold the pins straight (a good trick: push the long ends of the pins into the breadboard, drop the board on top, and everything stays square while you solder).
 
