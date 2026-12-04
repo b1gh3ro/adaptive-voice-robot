@@ -4,9 +4,12 @@
 
 Final-year major project, B.E. Computer Science & Engineering (Honors), University College of Engineering, Osmania University. Author: **Mohammed Saad**.
 
-<p align="center"><img src="blog/images/robot-cardboard-body.jpg" width="420" alt="The cardboard desk robot: box body, small box head with an OLED face showing what it heard"></p>
+<p align="center">
+  <img src="blog/images/robot-moves.gif" height="380" alt="The cardboard robot turning its head on a voice command">
+  <img src="blog/images/robot-cardboard-body.jpg" height="380" alt="The cardboard desk robot: box body, small box head with an OLED face showing what it heard">
+</p>
 
-**Jump to:** [The problem](#the-problem) · [Results so far](#results-so-far) · [What I built](#what-i-built) · [Run it](#run-it-windows-powershell) · [Hardware](#hardware) · 📝 [**Build log**: how this was built, including everything that broke](#build-log)
+**Jump to:** 🎬 [**Demo guide**](DEMO.md) · [The problem](#the-problem) · [Results so far](#results-so-far) · [What I built](#what-i-built) · [Run it](#run-it-windows-powershell) · [Hardware](#hardware) · 📝 [**Build log**: how this was built, including everything that broke](#build-log)
 
 ---
 
@@ -50,7 +53,7 @@ Live measurements from `server/decision_log.csv` (laptop i9, faster-whisper `bas
 |---|---|---|---|
 | "Stop." | Edge | R1 safety | **523 ms** |
 | "Look to the left." | Edge | R3 confident | **741 ms** |
-| "Dance for me" | Cloud | R4 unknown words | 7.9–10.5 s |
+| "Dance for me" (before it became an edge trick) | Cloud | R4 unknown words | 7.9–10.5 s |
 
 - **Graceful degradation:** during a cloud outage (Gemini returning 503/504), edge commands and "stop" kept working, and cloud-bound commands safely did nothing instead of guessing.
 - **Safety finding:** on audio from a faulty microphone (pure noise), the cloud model "transcribed" the commands **"stop"** and **"nod"**, which nobody said. Rule R2 and output whitelisting exist because of this.
@@ -65,8 +68,8 @@ A full evaluation (accuracy per command category, false actions on noise, latenc
 | **Embedded firmware** (C++, ESP32) | I2S microphone capture, HTTP client/server, servo control, OLED UI, button debouncing, GPIO0 clock-conflict fix |
 | **Signal processing** | Diagnosed a failed MEMS mic from spectra (99.9% of energy at 3–10 Hz, 5,198 clipped samples); implemented a DC blocker and a 2nd-order Butterworth 120 Hz high-pass on the MCU |
 | **Edge inference** | faster-whisper (CTranslate2, int8) on CPU; confidence from token log-probabilities |
-| **Cloud integration** | Gemini with structured JSON output, thinking disabled (about 4× lower latency), timeouts and failure handling |
-| **Scheduling policy** | Rule-based tier selection with a hard safety guarantee; pure-function design, 25 unit tests |
+| **Cloud integration** | Gemini with structured JSON output, thinking disabled (about 4× lower latency), per-model timeouts, automatic fallback to a second model on 503/504/429/404 |
+| **Scheduling policy** | Rule-based tier selection with a hard safety guarantee; pure-function design, unit-tested (rules, tricks and cloud fallback) |
 | **Backend** | Async FastAPI service, per-request decision logging for evaluation |
 | **Hardware** | Separate servo power rail with shared ground and bulk capacitance; an ESP32 used as a short-circuit tester when no multimeter was available |
 
@@ -108,13 +111,19 @@ Use the laptop's LAN IP: on some Windows machines, `127.0.0.1:8000` is taken by 
 
 In a second terminal:
 ```powershell
+$env:ROBOT_SERVER="http://<laptop-ip>:8000"            # once per terminal
 python laptop_mic.py --esp <esp32-ip>                 # adaptive (default)
+python laptop_mic.py --esp <esp32-ip> --mode edge     # always-edge baseline
 python laptop_mic.py --esp <esp32-ip> --mode cloud    # always-cloud baseline
+python laptop_mic.py --esp <esp32-ip> --type          # type commands instead of speaking
 ```
+The full live-demo walkthrough, with a 10-minute talk script, is in [`DEMO.md`](DEMO.md).
 
-**Options:** `$env:MODE="adaptive|edge|cloud"`, `$env:GEMINI_MODEL=...`, `$env:CLOUD_TIMEOUT_S=10`, `$env:WHISPER_MODEL="tiny.en"`, `$env:MOCK="1"` (fakes the cloud, no key needed).
+**Server options:** `$env:MODE="adaptive|edge|cloud"`, `$env:GEMINI_MODEL=...` (primary), `$env:GEMINI_FALLBACK="model-a,model-b"` (tried on 503/504/429/404), `$env:CLOUD_TIMEOUT_S=10` (per model), `$env:WHISPER_MODEL="tiny.en"`, `$env:MOCK="1"` (fakes the cloud, no key needed).
 
-**Tests:** `python test_scheduler.py`
+**Tests:** `python test_scheduler.py` and `python test_cloud_fallback.py` (no network, no hardware).
+
+**Code layout:** `scheduler.py` (pure rules + grammar + tricks, no I/O) · `server.py` (FastAPI pipeline: edge → scheduler → cloud) · `client_common.py` (shared audio/HTTP helpers for every client script) · `laptop_mic.py`, `record_dataset.py`, `evaluate.py`, `test_client.py` (clients).
 
 ### Evaluation
 ```powershell
@@ -143,6 +152,8 @@ ESP32 (38-pin), INMP441 I2S microphone, SSD1306 OLED, MG90S servos, a 5 V supply
 - The device tier is not implemented yet.
 - Scheduler v1 thresholds are hand-tuned.
 - The keyword grammar is English-only, so other languages always go to the cloud.
+- Very short single-word commands ("wave") are sometimes misheard by Whisper `base.en`; the scheduler then escalates to the cloud, which is correct but slower.
+- A trick runs to completion before the next command is processed, so "stop" mid-trick waits for the trick to end.
 
 ---
 
