@@ -79,6 +79,7 @@ Sprinkle these in. They all run on Robo's own quick brain, so they're instant an
 
 ### Tips
 - **Face the judges, not the laptop.** Make the terminal font big, but let the **robot** be the screen: its face shows what it heard and which brain answered.
+- **Turn the laptop volume up.** Robo says its replies out loud ("Yay! Me too!"), which lands much better with a non-technical audience than reading the screen. (`--mute` if you ever need silence.)
 - **Pause after each movement.** Let them react before you explain.
 - If something fails, smile: *"That's the internet being slow, which is exactly why Robo doesn't rely on it."*
 

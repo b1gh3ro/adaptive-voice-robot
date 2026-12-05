@@ -12,6 +12,9 @@ Run (server.py must already be running in another terminal):
 The ESP32's IP is shown on its OLED after it connects to Wi-Fi.
 Server address: --server, or $env:ROBOT_SERVER (see client_common.py).
 
+Robo says its replies out loud through the laptop speakers (Windows' built-in voice,
+offline). Use --mute to keep it quiet.
+
 Hands-free (--listen): say the robot's name with the command ("Robo, wave your hand",
 "look left, robo"), or the name alone and then the command within 6 s. Speech without the
 name is ignored - except "stop", which always works.
@@ -22,7 +25,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from client_common import (DEFAULT_SERVER, RATE, SECONDS, record, send_audio, send_text,
+from client_common import (DEFAULT_SERVER, RATE, SECONDS, record, send_audio, send_text, speak,
                            speech_segments)
 
 ARMED_SECONDS = 6      # after hearing just the name, how long to wait for the command
@@ -35,8 +38,8 @@ def send_to_esp(esp: str, params: dict) -> None:
         print("Could not reach the ESP32:", e, "- check the IP on the OLED and that both are on the same Wi-Fi")
 
 
-def act(esp, result: dict, ms: int) -> None:
-    """Print what happened and send the actions (plus reply and tier) to the robot."""
+def act(esp, result: dict, ms: int, talk: bool = True, wait_talk: bool = False) -> None:
+    """Print what happened, send the actions (plus reply and tier) to the robot, and say the reply."""
     model = f" via {result['cloud_model']}" if result.get("cloud_model") else ""
     print(f"Heard: {result.get('transcript')!r} -> actions {result.get('actions')}")
     print(f"Tier: {result.get('tier', '?').upper()}{model}  rule: {result.get('rule', '')}  "
@@ -50,6 +53,8 @@ def act(esp, result: dict, ms: int) -> None:
             "k": f"{result.get('tier', '?')} {ms}ms",       # OLED bottom line
             "r": result.get("reply", "")[:42],              # the robot "says" this first
         })
+    if talk:
+        speak(result.get("reply", ""), wait=wait_talk)       # out loud, while it moves
 
 
 def listen_loop(args, names) -> None:
@@ -73,10 +78,13 @@ def listen_loop(args, names) -> None:
             print(f"\n{names[0].title()} is listening... ({ARMED_SECONDS} s)")
             if args.esp:
                 send_to_esp(args.esp, {"m": "listen", "r": result.get("reply", "Yes?")})
+            if not args.mute:
+                speak(result.get("reply", "Yes?"), wait=True)
             continue
         armed_until = 0.0
         print()
-        act(args.esp, result, ms)
+        # wait_talk: the mic is ignored while Robo talks, so it never reacts to its own voice
+        act(args.esp, result, ms, talk=not args.mute, wait_talk=True)
 
 
 def main():
@@ -89,9 +97,13 @@ def main():
                         help="type commands instead of speaking (backup for noisy rooms; same scheduler, no Whisper)")
     parser.add_argument("--listen", action="store_true",
                         help="hands-free: always listening, acts only when addressed by name")
+    parser.add_argument("--mute", action="store_true",
+                        help="don't say the robot's replies out loud (they're spoken through the laptop by default)")
     parser.add_argument("--name", default="robo,robot,rubik",
                         help="robot name(s) for --listen, comma-separated; include common mishearings (default: robo,robot,rubik)")
     args = parser.parse_args()
+    if not args.mute:
+        speak("Robo is ready!")          # also starts the voice, so later replies are instant
 
     if args.listen:
         try:
@@ -121,7 +133,7 @@ def main():
         except Exception as e:
             print("Server problem:", e, "- check the server terminal for errors, then try again")
             continue
-        act(args.esp, result, ms)
+        act(args.esp, result, ms, talk=not args.mute)
 
 
 if __name__ == "__main__":

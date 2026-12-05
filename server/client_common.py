@@ -11,6 +11,7 @@ Either the base URL or the full ".../infer" URL is accepted.
 import io
 import json
 import os
+import subprocess
 import time
 import urllib.request
 import wave
@@ -55,6 +56,60 @@ def read_wav(path):
         if w.getnchannels() != 1 or w.getsampwidth() != 2:
             raise ValueError(f"{path}: WAV must be mono 16-bit")
         return w.readframes(w.getnframes()), w.getframerate()
+
+
+# ------------------------------------------------------------------ speech out
+_voice = {"proc": None, "pending": 0}
+
+# One long-running Windows voice process: started once, then each line we send is spoken.
+# (Starting PowerShell per reply took seconds; this way speech starts immediately.)
+_VOICE_SCRIPT = ("Add-Type -AssemblyName System.Speech; "
+                 "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = 1; "
+                 "while (($line = [Console]::In.ReadLine()) -ne $null) { "
+                 "  $v, $t = $line.Split('|', 2); $s.Volume = [int]$v; $s.Speak($t); "
+                 "  [Console]::Out.WriteLine('done'); [Console]::Out.Flush() }")
+
+
+def speak(text: str, wait: bool = False, volume: int = 100) -> bool:
+    """Say text out loud on the laptop with the voice built into Windows (offline, no install).
+
+    wait=False returns immediately (Robo talks while it moves). Use wait=True in hands-free
+    mode, so the microphone isn't listening while Robo talks and it never hears itself.
+    Returns True if something was spoken.
+    """
+    text = " ".join(str(text or "").split())[:120]
+    if not text:
+        return False
+    if os.name != "nt":                                   # other systems: optional pyttsx3
+        try:
+            import pyttsx3
+            engine = pyttsx3.init()
+            engine.setProperty("volume", volume / 100)
+            engine.say(text)
+            engine.runAndWait()
+            return True
+        except Exception:
+            return False
+    proc = _voice["proc"]
+    if proc is None or proc.poll() is not None:           # start (or restart) the voice
+        proc = _voice["proc"] = subprocess.Popen(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", _VOICE_SCRIPT],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, bufsize=1, creationflags=0x08000000)   # CREATE_NO_WINDOW
+        _voice["pending"] = 0
+    try:
+        proc.stdin.write(f"{int(volume)}|{text}\n")
+        proc.stdin.flush()
+        _voice["pending"] += 1
+        if wait:                                          # read every "done", including earlier ones
+            while _voice["pending"] > 0:
+                if not proc.stdout.readline():
+                    break
+                _voice["pending"] -= 1
+        return True
+    except OSError:
+        _voice["proc"] = None
+        return False
 
 
 # ------------------------------------------------------------------ server calls

@@ -119,6 +119,9 @@ python laptop_mic.py --esp <esp32-ip> --mode cloud    # always-cloud baseline
 python laptop_mic.py --esp <esp32-ip> --type          # type commands instead of speaking
 python laptop_mic.py --esp <esp32-ip> --listen        # hands-free: "Robo, look left" (no key press)
 ```
+Robo **speaks its replies** through the laptop speakers (Windows' built-in voice, offline; `--mute` to silence it). In hands-free mode the microphone pauses while Robo talks, so it never reacts to its own voice.
+```powershell
+```
 The live-demo guide is in [`DEMO.md`](DEMO.md): a 10-minute evaluation talk and a 1-hour showcase.
 
 **Server options:** `$env:MODE="adaptive|edge|cloud"`, `$env:GEMINI_MODEL=...` (primary), `$env:GEMINI_FALLBACK="model-a,model-b"` (tried on 503/504/429/404), `$env:CLOUD_TIMEOUT_S=10` (per model), `$env:WHISPER_MODEL="tiny.en"`, `$env:MOCK="1"` (fakes the cloud, no key needed).
