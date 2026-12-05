@@ -5,6 +5,7 @@ There are two formats:
 
 - **[The 10-minute demo](#4-the-10-minute-talk-script)**: an evaluation slot. One argument, one demo step per point.
 - **[The 1-hour showcase](#5-the-1-hour-showcase)**: everything the system can do, including hands-free mode, resilience, a look under the hood, and time for the audience to try it.
+- **[For a non-technical panel](#0-for-a-non-technical-panel)**: the same robot, explained in everyday language. Read this first if your judges aren't engineers.
 
 Both use the same setup (sections 1–2). The 10-minute talk follows one argument, and each demo step is evidence for the next sentence:
 
@@ -15,6 +16,56 @@ Both use the same setup (sections 1–2). The 10-minute talk follows one argumen
 5. **Safety:** "stop" is local; silence does nothing.
 6. **Proof:** pull the internet and the robot keeps working.
 7. **Honesty:** results, limitations, what's next.
+
+---
+
+## 0. For a non-technical panel
+
+Non-technical judges score **what it does, why it matters, and whether you can explain it simply**. Show first, explain second, and never say a word you'd have to define.
+
+### Swap the jargon
+| Don't say | Say |
+|---|---|
+| edge tier / faster-whisper | "the robot's own quick brain, on the laptop" |
+| cloud tier / Gemini / LLM | "the expert brain on the internet" |
+| device tier / microcontroller | "a reflex, built into the robot itself" (planned) |
+| scheduler / routing policy | "the decision-maker" |
+| latency / milliseconds | "how long it takes", in seconds: "half a second", "up to ten seconds" |
+| hallucination | "it heard things that weren't said" |
+| R0–R5, grammar, confidence, logs, tests | leave them out (save them for questions) |
+
+### The one big idea (practise saying this in 20 seconds)
+> *"Robo has three brains. A **reflex**, like pulling your hand off a hot stove. A **quick brain** that understands simple instructions instantly, even without internet. And an **expert on the internet** that understands almost anything, but is slow, costs money and needs Wi-Fi. My project is the **decision-maker** that picks the right brain for every sentence. And one rule is never broken: **'stop' always works instantly**, because you wouldn't want your car's brakes to wait for an internet connection."*
+
+### Order: wow first, explanation second (about 10 minutes)
+1. **Open with a moment, not a slide.** Hands-free: *"Robo, dance for me."* It dances. *"Hi, I'm [name], and this is Robo."*
+2. **Show it has a personality.** *"I'm so happy today!"*: it celebrates with both arms and says *Yay! Me too!* Then *"I'm feeling tired"*: it comforts you.
+3. **The one big idea** (above). Point at the robot while you say "three brains".
+4. **Fast vs slow:** say *"wave your hand"* in the CLOUD window, then in ADAPTIVE. *"Same request. The internet way took several seconds; Robo's own brain took half a second."*
+5. **It knows when to ask the expert:** *"say goodbye"*. *"It didn't know that one, so it asked the expert, and worked out that goodbye means a wave."*
+6. **The safety moment:** *"raise both arms"*, then **"Stop!"**. *"Stop never waits for anyone."*
+7. **Pull the plug:** turn the phone's mobile data off. *"look to the right"* still works, *"stop"* still works, and *"say goodbye"* politely says it's offline instead of guessing. *"No internet, still safe."*
+8. **The surprising discovery** (judges love a story): *"When my microphone broke, it only recorded static. I sent that static to the internet AI, and it confidently 'heard' the word **stop**. Nobody had said anything. So Robo now checks that a person actually spoke, and ignores people chatting nearby, which also saves money."*
+9. **Invite a judge to talk to it:** *"Would you like to try? Say 'Robo, wave your hand'."* People remember the robot they talked to.
+10. **Close:** *"Fast where it can be, smart where it needs to be, and always safe. Next, I'm putting the same decision-maker into a four-legged walking robot, which is being 3D-printed right now."* Then **"celebrate"**.
+
+### Questions non-technical judges ask
+| Question | Short answer |
+|---|---|
+| *Where would this be used?* | Anything that talks and moves: home assistants, robots helping elderly people, toys, factory machines. Anywhere it must respond fast, keep working without internet, and always stop safely. |
+| *How much did it cost?* | Electronics about ₹3,000, plus a cardboard body. The walking version's 3D-printed parts cost under ₹900. |
+| *Does it need the internet?* | Only for unusual requests. Everyday commands and "stop" work offline. |
+| *Does it understand Hindi or Telugu?* | The internet brain does, including Hinglish. The quick brain is English-only for now. |
+| *Is it really AI?* | Yes, two AIs (one on the laptop, one on the internet) plus my decision-maker, which chooses between them. |
+| *Is it listening to everything? (privacy)* | In hands-free mode it only responds when you say "Robo". Conversation that isn't for it is thrown away: not sent anywhere, not saved. |
+| *What was the hardest part?* | The microphone story: I damaged it while soldering, found the fault by analysing the recordings, and that bug turned into my most important safety rule. |
+| *What did you build yourself?* | The decision-maker, the robot's software and face, the voice pipeline, and the body. The AI models are existing tools that I combined and controlled. |
+| *What's next?* | A reflex brain inside the robot itself, a decision-maker that learns from experience, and the walking body. |
+
+### Tips
+- **Face the judges, not the laptop.** Make the terminal font big, but let the **robot** be the screen: its face shows what it heard and which brain answered.
+- **Pause after each movement.** Let them react before you explain.
+- If something fails, smile: *"That's the internet being slow, which is exactly why Robo doesn't rely on it."*
 
 ---
 
