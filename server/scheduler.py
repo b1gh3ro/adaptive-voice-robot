@@ -77,7 +77,8 @@ TRICKS = [
      r"|\bhaving\s+(?:so\s+much\s+|a\s+lot\s+of\s+)?fun\b|\b(?:yay|woohoo|awesome)\b",
      ["wave", "nod", "raise_arm", "lower_arm"], "Yay! Me too!"),
     ("comfort (you're sad)",
-     r"\b(?:i'?m|i am|feeling|feel)\s+(?:so\s+|very\s+|really\s+|a\s+bit\s+)?(?:sad|upset|tired|down|lonely)\b",
+     r"\b(?:i'?m|i am|feeling|feel)\s+(?:so\s+|very\s+|really\s+|a\s+bit\s+)?(?:sad|upset|tired|down|lonely)\b"
+     r"|\b(?:i'?m|i am|feeling)\s+not\s+(?:so\s+|very\s+)?(?:happy|good|okay|ok|well|fine)\b",
      ["nod", "center"], "Aww, I'm here for you"),
     ("cheer up (you're bored)", r"\b(?:i'?m|i am|feeling)\s+(?:so\s+|very\s+|really\s+)?bored\b",
      ["look_left", "wave", "look_right", "wave", "nod", "center"], "Let's dance!"),
