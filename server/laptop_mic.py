@@ -24,6 +24,7 @@ def send_to_esp(esp: str, result: dict, total_ms: int) -> None:
         "a": ",".join(result.get("actions", [])),
         "t": result.get("transcript", "")[:60],
         "k": f"{result.get('tier', '?')} {total_ms}ms",      # shown on the OLED's bottom line
+        "r": result.get("reply", "")[:42],                   # the robot "says" this first
     })
     try:
         urllib.request.urlopen(f"http://{esp}/do?{query}", timeout=5).read()

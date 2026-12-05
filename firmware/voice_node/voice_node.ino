@@ -100,6 +100,7 @@ void drawFace(bool closed) {
   if (mood == MOOD_THINK)     { dx = 10; dy = -8; h = 24; }
   if (mood == MOOD_SLEEPY)    { h = 8; dy = 6; }
   if (mood == MOOD_SURPRISED) { w = 34; h = 40; }
+  if (caption.length() > 21) dy -= 4;            // two-line caption: lift the eyes a little
   int cy = 26 + dy;
   if (closed && mood != MOOD_SLEEPY) {
     display.fillRect(40 + dx - w / 2, cy - 2, w, 4, SSD1306_WHITE);
@@ -109,12 +110,42 @@ void drawFace(bool closed) {
     if (mood == MOOD_CONFUSED) drawEye(88 + dx, cy + h / 4, w, h / 2, MOOD_NORMAL, false);  // one squint
     else                       drawEye(88 + dx, cy, w, h, mood, false);
   }
-  int len = caption.length() > 21 ? 21 : caption.length();
+  drawCaption();
+  display.display();
+}
+
+// Bottom text: one centred line, or two if it is longer than 21 characters.
+void drawCaption() {
+  String l1 = caption, l2 = "";
+  if (caption.length() > 21) {
+    int cut = caption.lastIndexOf(' ', 21);       // break at a space if possible
+    if (cut < 1) cut = 21;
+    l1 = caption.substring(0, cut);
+    l2 = caption.substring(cut);
+    l2.trim();
+    if (l2.length() > 21) l2 = l2.substring(0, 21);
+  }
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
-  display.setCursor((128 - len * 6) / 2, 56);
-  display.print(caption.substring(0, len));
-  display.display();
+  if (l2.length()) {
+    display.fillRect(0, 46, 128, 18, SSD1306_BLACK);   // keep the text readable over the eyes
+    display.setCursor((128 - (int)l1.length() * 6) / 2, 47);
+    display.print(l1);
+    display.setCursor((128 - (int)l2.length() * 6) / 2, 56);
+    display.print(l2);
+  } else {
+    display.setCursor((128 - (int)l1.length() * 6) / 2, 56);
+    display.print(l1);
+  }
+}
+
+// Show the robot's reply first, then (after 3 s) the tier and latency.
+String captionNext = "";
+unsigned long captionSwapAt = 0;
+
+void sayThen(const String& reply, const String& after) {
+  if (reply.length()) { caption = reply; captionNext = after; captionSwapAt = millis() + 3000; }
+  else                { caption = after; captionSwapAt = 0; }
 }
 
 // Change the expression now. holdMs > 0: go back to normal after that long.
@@ -133,6 +164,7 @@ void faceTick() {
   bool redraw = false;
   if (textUntil) { textUntil = 0; redraw = true; }
   if (moodUntil && now >= moodUntil) { mood = MOOD_NORMAL; moodUntil = 0; redraw = true; }
+  if (captionSwapAt && now >= captionSwapAt) { caption = captionNext; captionSwapAt = 0; redraw = true; }
   if (mood == MOOD_NORMAL && now - lastActivity > 60000) { mood = MOOD_SLEEPY; redraw = true; }
   if (!blinking && now >= nextBlink) { blinking = true; blinkEnd = now + 130; drawFace(true); return; }
   if (blinking && now >= blinkEnd) { blinking = false; nextBlink = now + random(2500, 6000); redraw = true; }
@@ -356,7 +388,7 @@ void sendToServer(const String& mode, const String& text = "") {
   String tier = doc["tier"] | "cloud";   // which tier the scheduler picked
   String tierInfo = tier + " " + String(roundTrip) + " ms";
   Serial.println("Heard: \"" + transcript + "\"  reply: " + reply);
-  caption = tierInfo;
+  sayThen(reply, tierInfo);
 
   JsonArray list = doc["actions"].as<JsonArray>();
   if (list.size() == 0) {
@@ -377,9 +409,10 @@ void handleDo() {
   String actions = web.arg("a");
   String transcript = web.arg("t");
   String tierInfo = web.arg("k");     // e.g. "edge 420ms" - which tier decided
+  String reply = web.arg("r");        // e.g. "Hello there!" - what the robot "says"
   web.send(200, "text/plain", "ok");   // reply first so the laptop isn't kept waiting
-  Serial.println("Heard (laptop): \"" + transcript + "\"  " + tierInfo + "  -> " + actions);
-  caption = tierInfo.length() ? tierInfo : transcript;
+  Serial.println("Heard (laptop): \"" + transcript + "\"  " + tierInfo + "  -> " + actions + "  says: " + reply);
+  sayThen(reply, tierInfo.length() ? tierInfo : transcript);
   if (actions.length() == 0) {
     setFace(MOOD_CONFUSED, 2500);      // nothing to do: silence, offline, cloud failed
     return;
