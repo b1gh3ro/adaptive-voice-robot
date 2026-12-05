@@ -326,6 +326,41 @@ int32_t recordAudio() {
   return peak;
 }
 
+// ---------- Action queue: keep listening while moving ----------
+// Requests only QUEUE actions; loop() runs them one by one. While a move is running,
+// waitMs() keeps answering the web server, so a new command can interrupt it, and
+// "stop" freezes the robot immediately - even in the middle of a dance.
+String actionQueue = "";        // comma-separated actions still to do
+bool abortMove = false;         // set when a new command arrives during a move
+
+bool waitMs(unsigned long ms) { // returns true if the current move should be abandoned
+  unsigned long t0 = millis();
+  while (millis() - t0 < ms) {
+    web.handleClient();
+    if (abortMove) return true;
+    delay(5);
+  }
+  return false;
+}
+
+void stopNow() {
+  actionQueue = "";
+  abortMove = true;
+  lookX = 0;
+  setFace(MOOD_STERN, 2500);
+  setPan(90);
+  armServo.write(ARM_REST);
+  armServo2.write(ARM2_REST);
+  Serial.println("STOP (interrupts everything)");
+}
+
+// Queue a comma-separated action list. "stop" anywhere = stop right now.
+void queueActions(const String& actions) {
+  if (("," + actions + ",").indexOf(",stop,") >= 0) { stopNow(); return; }
+  actionQueue = actions;        // a new command replaces the routine in progress
+  abortMove = true;
+}
+
 // ---------- Robot actions ----------
 // Must match ALLOWED_ACTIONS in server/scheduler.py
 void doAction(const String& action) {
@@ -351,8 +386,8 @@ void doAction(const String& action) {
   } else if (action == "wave") {
     setFace(MOOD_HAPPY, 2500);
     for (int i = 0; i < 3; i++) {
-      armServo.write(ARM_UP); delay(300);
-      armServo.write(100); delay(300);
+      armServo.write(ARM_UP); if (waitMs(300)) return;
+      armServo.write(100);    if (waitMs(300)) return;
     }
     armServo.write(ARM_REST);
   } else if (action == "raise_left_arm") {
@@ -372,16 +407,16 @@ void doAction(const String& action) {
   } else if (action == "wave_both") {           // two-handed wave, arms in turn
     setFace(MOOD_HAPPY, 2500);
     for (int i = 0; i < 3; i++) {
-      armServo.write(ARM_UP);  armServo2.write((ARM2_UP + ARM2_REST) / 2); delay(300);
-      armServo.write(100);     armServo2.write(ARM2_UP);                  delay(300);
+      armServo.write(ARM_UP);  armServo2.write((ARM2_UP + ARM2_REST) / 2); if (waitMs(300)) return;
+      armServo.write(100);     armServo2.write(ARM2_UP);                  if (waitMs(300)) return;
     }
     armServo.write(ARM_REST);
     armServo2.write(ARM2_REST);
   } else if (action == "nod") {
     setFace(MOOD_HAPPY, 2000);
     for (int i = 0; i < 2; i++) {
-      panServo.write(70); delay(250);
-      panServo.write(110); delay(250);
+      panServo.write(70);  if (waitMs(250)) return;
+      panServo.write(110); if (waitMs(250)) return;
     }
     lookX = 0;
     setPan(90);
@@ -389,7 +424,7 @@ void doAction(const String& action) {
     Serial.println("Unknown action, ignored");
     return;
   }
-  delay(400);   // give the servo time to reach the position
+  waitMs(400);  // give the servo time to reach the position (still listening)
 }
 
 // ---------- Send audio or text, get actions ----------
@@ -449,11 +484,12 @@ void sendToServer(const String& mode, const String& text = "") {
     headShake(12, 2, 140);         // "hmm?"
     return;
   }
+  String csv = "";
   for (JsonVariant a : list) {
-    String action = a.as<String>();
-    doAction(action);
-    if (action == "stop") break;   // stop ends the sequence immediately
+    if (csv.length()) csv += ",";
+    csv += a.as<String>();
   }
+  queueActions(csv);               // same queue as laptop-mic mode; "stop" happens right now
 }
 
 // ---------- Laptop-mic mode ----------
@@ -482,18 +518,7 @@ void handleDo() {
     return;
   }
 
-  int start = 0;
-  while (start < (int)actions.length()) {
-    int comma = actions.indexOf(',', start);
-    if (comma < 0) comma = actions.length();
-    String action = actions.substring(start, comma);
-    action.trim();
-    if (action.length() > 0) {
-      doAction(action);
-      if (action == "stop") break;
-    }
-    start = comma + 1;
-  }
+  queueActions(actions);               // loop() runs them; "stop" happens right now
 }
 
 // ---------- Wi-Fi (keeps retrying, so the hotspot can be switched on after the robot) ----------
@@ -587,6 +612,17 @@ void loop() {
   checkWifi();          // reconnects automatically if the hotspot appears later
   web.handleClient();   // LAPTOP-MIC MODE: actions sent from laptop_mic.py
   faceTick();           // blink, glance, mood timeouts
+
+  // Run queued actions one at a time. While each one moves, waitMs() keeps
+  // listening, so "stop" or a new command can cut in.
+  if (actionQueue.length()) {
+    int comma = actionQueue.indexOf(',');
+    String next = comma < 0 ? actionQueue : actionQueue.substring(0, comma);
+    actionQueue = comma < 0 ? "" : actionQueue.substring(comma + 1);
+    next.trim();
+    abortMove = false;
+    if (next.length()) doAction(next);
+  }
 
   // TEXT MODE (no mic needed): type a command in Serial Monitor and press Enter
   if (Serial.available()) {

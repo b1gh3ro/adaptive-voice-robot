@@ -36,6 +36,8 @@ ALLOWED_ACTIONS = [
 # Includes Hindi "ruko"/"ruk jao" and Telugu "aagu"/"aapu" (typed text, or when Whisper catches them)
 STOP_RE = re.compile(r"\b(stop|stopp?ed|halt|freeze|wait|enough|emergency|ruko|ruk\s?jao|aagu|aapu)\b")
 NEGATION_RE = re.compile(r"\b(don'?t|do not|dont|never|not|no)\b")
+# What Whisper sometimes hears for a short "stop" (seen in the logs: "Robo shop.")
+STOP_SOUNDALIKES = {"shop", "top", "stab", "stub", "stopp", "stock"}
 
 # R4 gate: words that suggest a phrase is meant as a robot command. Without one of
 # these (and without being addressed by name), a phrase the edge can't parse is
@@ -209,6 +211,10 @@ def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up, 
     # R1 SAFETY - in every mode that has an edge tier
     if STOP_RE.search(t):
         return {"route": "edge", "actions": ["stop"], "rule": "R1-safety-stop", "reply": "Stopped."}
+    # ...including words Whisper hears instead of "stop" ("Robo shop."), but only when the
+    # robot was just addressed by name, so ordinary talk about shops doesn't freeze it.
+    if addressed and t in STOP_SOUNDALIKES:
+        return {"route": "edge", "actions": ["stop"], "rule": "R1-safety-stop-soundalike", "reply": "Stopped."}
 
     if mode == "edge":
         # Baseline "always edge": run whatever the grammar finds, no gating.

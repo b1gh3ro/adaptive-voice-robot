@@ -72,6 +72,15 @@ def main():
         ok = got == (acts, understood)
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  parse({text!r}) -> {got}")
+    # stop sound-alikes count only right after the robot's name ("Robo shop." was "stop")
+    for text, addressed, rule in [("shop", True, "R1"), ("shop", False, "R4"), ("let's go shop", False, "R4-skip")]:
+        d = decide_after_edge(text, 0.7, 0.05, "adaptive", True, addressed=addressed)
+        ok = d["rule"].startswith(rule)
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  soundalike {text!r} addressed={addressed} -> {d['rule']}")
+    ok = split_wake("Rubik, wave your hands.", ["robo", "robot", "rubik"]) == (True, "wave your hands")
+    fails += not ok
+    print(f"{'PASS' if ok else 'FAIL'}  name variant 'Rubik' accepted")
     # addressed by name ("Robo, tell me a joke"): clearly meant for the robot, so it may use the cloud
     for text, addressed, route in [("tell me a joke", True, "cloud"), ("tell me a joke", False, "none")]:
         d = decide_after_edge(text, 0.9, 0.05, "adaptive", True, addressed=addressed)

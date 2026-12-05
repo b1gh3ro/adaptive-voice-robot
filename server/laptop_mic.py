@@ -89,8 +89,8 @@ def main():
                         help="type commands instead of speaking (backup for noisy rooms; same scheduler, no Whisper)")
     parser.add_argument("--listen", action="store_true",
                         help="hands-free: always listening, acts only when addressed by name")
-    parser.add_argument("--name", default="robo,robot",
-                        help="robot name(s) for --listen, comma-separated (default: robo,robot)")
+    parser.add_argument("--name", default="robo,robot,rubik",
+                        help="robot name(s) for --listen, comma-separated; include common mishearings (default: robo,robot,rubik)")
     args = parser.parse_args()
 
     if args.listen:
