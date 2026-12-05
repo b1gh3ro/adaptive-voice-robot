@@ -457,7 +457,20 @@ void setup() {
   }
   randomSeed(micros());
   if (WiFi.status() != WL_CONNECTED) {
-    show("Wi-Fi not found:", WIFI_SSID, "Hotspot 2.4GHz? Retrying");
+    // Diagnose: list the networks the ESP32 can actually see (it only sees 2.4 GHz).
+    // Security: 3 = WPA2 (works), 4 = WPA/WPA2 (works), 6 = WPA3 only (often fails), 7 = WPA2/WPA3
+    int n = WiFi.scanNetworks();
+    bool seen = false;
+    Serial.printf("Could not join \"%s\" (status %d). Networks I can see:\n", WIFI_SSID, (int)WiFi.status());
+    for (int i = 0; i < n; i++) {
+      Serial.printf("  %-24s  ch %2d  signal %4d dBm  security %d\n", WiFi.SSID(i).c_str(),
+                    (int)WiFi.channel(i), (int)WiFi.RSSI(i), (int)WiFi.encryptionType(i));
+      if (WiFi.SSID(i) == WIFI_SSID) seen = true;
+    }
+    WiFi.scanDelete();
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    show("Wi-Fi not joined:", WIFI_SSID,
+         seen ? "Seen: check password/WPA2" : "Not seen: 2.4GHz? Retrying");
     textUntil = 0xFFFFFFFF;                          // keep this on screen until connected
     nextWifiTry = millis() + 10000;
   }
