@@ -41,7 +41,10 @@ NEGATION_RE = re.compile(r"\b(don'?t|do not|dont|never|not|no)\b")
 COMMAND_HINT_RE = re.compile(
     r"\b(look\w*|turn\w*|face|wav\w*|nod\w*|raise|lift|lower|drop|put|say|greet\w*|show|"
     r"danc\w*|shake|spin|swing|flap|celebrat\w*|party|move|point\w*|act|bow|"
-    r"left|right|arms?|hands?|head|hello|hi|bye|goodbye|yes|please|robot|robo)\b")
+    r"left|right|arms?|hands?|head|hello|hi|bye|goodbye|yes|please|robot|robo|"
+    r"feel\w*|thanks?|love|awesome|amazing)\b")
+# (Bare emotion words like "happy" are not hints: "Happy Monday everyone!" is chatter.
+#  "I'm happy" / "I'm sad" are caught by the feelings rows in TRICKS instead.)
 
 # (pattern, actions). Order does not matter: matches are sorted by position.
 GRAMMAR = [
@@ -68,6 +71,20 @@ TRICKS = [
     ("windmill (spin arm)",
      r"\bwindmill\b|\bhelicopter\b|\b(?:spin|swing|flap)\s+(?:your\s+|the\s+)?(?:arm|hand)s?\b",
      ["raise_arm", "lower_arm"] * 3, "Wheee!"),
+    # Reacting to how you feel - Robo reciprocates
+    ("share joy (you're happy)",
+     r"\b(?:i'?m|i am|feeling|feel)\s+(?:so\s+|very\s+|really\s+)?(?:happy|excited|great|good)\b"
+     r"|\bhaving\s+(?:so\s+much\s+|a\s+lot\s+of\s+)?fun\b|\b(?:yay|woohoo|awesome)\b",
+     ["wave", "nod", "raise_arm", "lower_arm"], "Yay! Me too!"),
+    ("comfort (you're sad)",
+     r"\b(?:i'?m|i am|feeling|feel)\s+(?:so\s+|very\s+|really\s+|a\s+bit\s+)?(?:sad|upset|tired|down|lonely)\b",
+     ["nod", "center"], "Aww, I'm here for you"),
+    ("cheer up (you're bored)", r"\b(?:i'?m|i am|feeling)\s+(?:so\s+|very\s+|really\s+)?bored\b",
+     ["look_left", "wave", "look_right", "wave", "nod", "center"], "Let's dance!"),
+    ("say thanks (compliment)",
+     r"\bthank(?:s|\s+you)\b|\bgood\s+(?:job|boy|robot)\b|\bwell\s+done\b|\b(?:i\s+)?love\s+you\b"
+     r"|\byou(?:'re|\s+are)\s+(?:so\s+|very\s+)?(?:awesome|cool|the\s+best|amazing|cute)\b",
+     ["nod", "wave"], "Thank you!"),
 ]
 TRICK_REPLIES = {tuple(actions): reply for _, _, actions, reply in TRICKS}
 GRAMMAR = [(re.compile(p), a) for p, a in GRAMMAR + [(p, a) for _, p, a, _ in TRICKS]]
@@ -78,7 +95,8 @@ FILLER = {
     "please", "can", "could", "would", "will", "you", "robot", "buddy", "hey",
     "ok", "okay", "the", "your", "to", "a", "now", "and", "then", "me", "at",
     "just", "kindly", "go", "it", "up", "for", "us", "also", "too", "quickly",
-    "let's", "lets", "do",
+    "let's", "lets", "do", "robo",
+    "i", "i'm", "im", "so", "really", "very", "today", "oh", "wow", "much",   # feelings talk
 }
 
 CONF_MIN = 0.55          # edge confidence needed to act without the cloud

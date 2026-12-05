@@ -43,6 +43,11 @@ DECIDE_CASES = [
     ("what's for dinner today", 0.9, 0.05, "adaptive", True, "none", "R4-skip"),
     ("I need a little bit more.", 0.35, 0.05, "adaptive", True, "none", "R4-skip"),
     ("dance for me", 0.9, 0.05, "adaptive", True, "edge", "R3"),   # trick runs at the edge
+    ("I'm so happy!", 0.9, 0.05, "adaptive", True, "edge", "R3"),  # Robo reciprocates feelings
+    ("I'm feeling tired today", 0.9, 0.05, "adaptive", True, "edge", "R3"),
+    ("thank you robo", 0.9, 0.05, "adaptive", True, "edge", "R3"),
+    ("I'm not happy", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-negation"),   # don't celebrate
+    ("I'm happy, now stop", 0.9, 0.05, "adaptive", True, "edge", "R1"),             # stop still wins
     ("don't wave", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-negation"),
     ("don't dance", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-negation"),
     ("say goodbye", 0.9, 0.05, "adaptive", False, "none", "R5"),    # offline: never guess

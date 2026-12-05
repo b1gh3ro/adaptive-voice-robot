@@ -148,8 +148,24 @@ void sayThen(const String& reply, const String& after) {
   else                { caption = after; captionSwapAt = 0; }
 }
 
+// ---------- Body language (small moves around where the head points) ----------
+#define IDLE_HEAD_MOVES 1   // 0 = the head stays still when idle (only the eyes move)
+int panPos = 90;            // where the head is supposed to point (set by actions)
+
+void setPan(int angle) { panPos = angle; panServo.write(angle); }
+
+// Quick little head shake around the current direction ("hmm?" / "no")
+void headShake(int amp, int times, int ms) {
+  for (int i = 0; i < times; i++) {
+    panServo.write(constrain(panPos + amp, 0, 180)); delay(ms);
+    panServo.write(constrain(panPos - amp, 0, 180)); delay(ms);
+  }
+  panServo.write(panPos);
+}
+
 // Change the expression now. holdMs > 0: go back to normal after that long.
 void setFace(uint8_t m, unsigned long holdMs = 0) {
+  if (mood == MOOD_SLEEPY && m != MOOD_SLEEPY) panServo.write(panPos);   // wake up: straighten head
   mood = m;
   moodUntil = holdMs ? millis() + holdMs : 0;
   textUntil = 0;
@@ -165,13 +181,20 @@ void faceTick() {
   if (textUntil) { textUntil = 0; redraw = true; }
   if (moodUntil && now >= moodUntil) { mood = MOOD_NORMAL; moodUntil = 0; redraw = true; }
   if (captionSwapAt && now >= captionSwapAt) { caption = captionNext; captionSwapAt = 0; redraw = true; }
-  if (mood == MOOD_NORMAL && now - lastActivity > 60000) { mood = MOOD_SLEEPY; redraw = true; }
+  if (mood == MOOD_NORMAL && now - lastActivity > 60000) {
+    mood = MOOD_SLEEPY; redraw = true;
+    panServo.write(constrain(panPos + 8, 0, 180));            // dozing: head droops to one side
+  }
   if (!blinking && now >= nextBlink) { blinking = true; blinkEnd = now + 130; drawFace(true); return; }
   if (blinking && now >= blinkEnd) { blinking = false; nextBlink = now + random(2500, 6000); redraw = true; }
   if (mood == MOOD_NORMAL && lookX == 0 && glanceX == 0 && now >= nextGlance) {
     glanceX = random(0, 2) ? 1 : -1; glanceEnd = now + 700; redraw = true;
+    if (IDLE_HEAD_MOVES && random(0, 3) == 0) panServo.write(panPos + glanceX * 10);  // sometimes the head follows
   }
-  if (glanceX != 0 && now >= glanceEnd) { glanceX = 0; nextGlance = now + random(5000, 11000); redraw = true; }
+  if (glanceX != 0 && now >= glanceEnd) {
+    glanceX = 0; nextGlance = now + random(5000, 11000); redraw = true;
+    panServo.write(panPos);
+  }
   if (redraw) drawFace(false);
 }
 
@@ -304,14 +327,14 @@ void doAction(const String& action) {
   if (action == "stop" || action == "center") {
     lookX = 0;
     if (action == "stop") setFace(MOOD_STERN, 2500); else setFace(MOOD_NORMAL);
-    panServo.write(90);
+    setPan(90);
     armServo.write(ARM_REST);
   } else if (action == "look_left") {
     lookX = 1; setFace(MOOD_NORMAL);      // eyes follow the head
-    panServo.write(150);
+    setPan(150);
   } else if (action == "look_right") {
     lookX = -1; setFace(MOOD_NORMAL);
-    panServo.write(30);
+    setPan(30);
   } else if (action == "raise_arm") {
     setFace(MOOD_HAPPY, 2000);
     armServo.write(ARM_UP);
@@ -331,7 +354,8 @@ void doAction(const String& action) {
       panServo.write(70); delay(250);
       panServo.write(110); delay(250);
     }
-    panServo.write(90);
+    lookX = 0;
+    setPan(90);
   } else {
     Serial.println("Unknown action, ignored");
     return;
@@ -393,6 +417,7 @@ void sendToServer(const String& mode, const String& text = "") {
   JsonArray list = doc["actions"].as<JsonArray>();
   if (list.size() == 0) {
     setFace(MOOD_CONFUSED, 2500);  // nothing to do: silence, offline, cloud failed
+    headShake(12, 2, 140);         // "hmm?"
     return;
   }
   for (JsonVariant a : list) {
@@ -416,12 +441,15 @@ void handleDo() {
     captionNext = "";                  // clear it when the listening window ends
     captionSwapAt = millis() + 6000;
     setFace(MOOD_SURPRISED, 6000);
+    panServo.write(constrain(panPos - 8, 0, 180)); delay(120);   // perk up
+    panServo.write(panPos);
     return;
   }
   Serial.println("Heard (laptop): \"" + transcript + "\"  " + tierInfo + "  -> " + actions + "  says: " + reply);
   sayThen(reply, tierInfo.length() ? tierInfo : transcript);
   if (actions.length() == 0) {
     setFace(MOOD_CONFUSED, 2500);      // nothing to do: silence, offline, cloud failed
+    headShake(12, 2, 140);             // "hmm?"
     return;
   }
 
@@ -446,10 +474,17 @@ unsigned long nextWifiTry = 0;
 void checkWifi() {
   bool connected = WiFi.status() == WL_CONNECTED;
   if (connected && !wifiUp) {                      // just connected (or reconnected)
+    bool firstTime = !webStarted;
     if (!webStarted) { web.on("/do", handleDo); web.begin(); webStarted = true; }
     Serial.println("Ready! IP: " + WiFi.localIP().toString());
     caption = "IP " + WiFi.localIP().toString();   // stays until the first command
     setFace(MOOD_HAPPY, 1500);                     // hello!
+    if (firstTime) {                               // a little wave when it first comes online
+      armServo.write(ARM_REST + 70); delay(250);
+      armServo.write(ARM_REST + 30); delay(250);
+      armServo.write(ARM_REST + 70); delay(250);
+      armServo.write(ARM_REST);
+    }
   }
   if (!connected && wifiUp) {                      // lost it
     caption = "Wi-Fi lost, retrying";
