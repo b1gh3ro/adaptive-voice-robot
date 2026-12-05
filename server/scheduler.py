@@ -55,7 +55,8 @@ GRAMMAR = [
     (r"\b(?:look|turn|face|go|head)\w*\s+(?:to\s+)?(?:the\s+|your\s+)?right\b|^right$", ["look_right"]),
     (r"\b(?:center|centre|reset)\b|\bstraight(?:\s+ahead)?\b|\bface\s+forward\b|\blook\s+forward\b", ["center"]),
     # One arm (singular "arm"/"hand"; "right" is optional - it's the default arm)
-    (r"\bwav(?:e|es|ing)(?:\s+(?:your\s+|the\s+|a\s+)?(?:right\s+)?(?:hand|arm))?\b|\bsay\s+(?:hi|hello)\b|^(?:hi|hello)$", ["wave"]),
+    (r"\bwav(?:e|es|ing)(?:\s+(?:your\s+|the\s+|a\s+)?(?:right\s+)?(?:hand|arm))?\b"
+     r"|\bsay\s+(?:hi|hello)(?:\s+to\s+(?:the\s+|my\s+|our\s+)?\w+)?\b|^(?:hi|hello)$", ["wave"]),   # "say hello to the judges"
     (r"\bnod(?:s|ding)?\b|\bsay\s+yes\b|^yes$", ["nod"]),
     (r"\b(?:raise|lift)\s+(?:up\s+)?(?:the\s+|your\s+)?(?:right\s+)?(?:arm|hand)\b|\b(?:right\s+)?(?:arm|hand)\s+up\b"
      r"|\bput\s+(?:your\s+|the\s+)?(?:right\s+)?(?:arm|hand)\s+up\b|^up$", ["raise_arm"]),

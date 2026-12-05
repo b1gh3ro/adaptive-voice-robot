@@ -17,6 +17,7 @@ PARSE_CASES = [
     ("look left and wave", ["look_left", "wave"], True),
     ("look around", ["look_left", "look_right", "center"], True),
     ("hello", ["wave"], True),
+    ("say hello to the judges", ["wave"], True),
     ("do a backflip", [], False),                # unknown -> not understood
     ("dance for me", ["look_left", "wave", "look_right", "wave_both", "nod", "center"], True),  # trick
     ("shake your head", ["look_left", "look_right", "look_left", "look_right", "center"], True),

@@ -49,6 +49,21 @@ Non-technical judges score **what it does, why it matters, and whether you can e
 9. **Invite a judge to talk to it:** *"Would you like to try? Say 'Robo, wave your hand'."* People remember the robot they talked to.
 10. **Close:** *"Fast where it can be, smart where it needs to be, and always safe. Next, I'm putting the same decision-maker into a four-legged walking robot, which is being 3D-printed right now."* Then **"celebrate"**.
 
+### Fun moments that always work
+Sprinkle these in. They all run on Robo's own quick brain, so they're instant and don't depend on the internet:
+
+| Moment | You say | Robo does |
+|---|---|---|
+| **The intro** | *"Robo, say hello to the judges."* … then *"wave both hands"* | Waves, then waves with both hands. *"It gets shy, so it waves twice."* |
+| **Bored judge rescue** | *"Robo, I think the judges are bored."* … *"I'm bored"* | It dances. *"It takes that very personally."* |
+| **Mood swing** | *"I'm so happy!"* → *"I'm feeling tired"* → *"Yay!"* | Celebrates, comforts you, celebrates again. *"It's more supportive than my friends."* |
+| **The freeze game** | *"Hands up!"* … *"windmill"* … **"STOP!"** | Arms up, arms spinning, then frozen with angry eyebrows. *"Even mid-party, stop wins."* |
+| **Compliment** | *"Good job, Robo."* | Nods and waves: *Thank you!* |
+| **Nap time** | Just talk for a minute without commanding it | Its eyes droop and its head tilts: it's dozing. *"I bore it too."* Any command wakes it up |
+| **The finale** | *"Robo, celebrate!"* | Both arms up, two-handed wave, happy eyes |
+
+**Comedy rules:** let the robot do the punchline: say the command, then wait for the movement **before** you speak. Keep a straight face; the robot is funnier when you treat it seriously. And if Robo misunderstands something, own it: *"See? Even robots get nervous in front of judges."*
+
 ### Questions non-technical judges ask
 | Question | Short answer |
 |---|---|
