@@ -1,7 +1,12 @@
-# Demo guide: the 10-minute live demo
+# Demo guide
 
 How to set up, run and talk through the live demo of the adaptive edge-cloud voice robot.
-The talk follows one argument, and each demo step is evidence for the next sentence:
+There are two formats:
+
+- **[The 10-minute demo](#4-the-10-minute-talk-script)**: an evaluation slot. One argument, one demo step per point.
+- **[The 1-hour showcase](#5-the-1-hour-showcase)**: everything the system can do, including hands-free mode, resilience, a look under the hood, and time for the audience to try it.
+
+Both use the same setup (sections 1–2). The 10-minute talk follows one argument, and each demo step is evidence for the next sentence:
 
 1. **The problem:** always-cloud is slow and fragile.
 2. **The fix:** the edge handles what it understands, in about half a second.
@@ -49,6 +54,14 @@ $host.UI.RawUI.WindowTitle = "CLOUD (baseline)";  python laptop_mic.py --esp $ES
 $host.UI.RawUI.WindowTitle = "EDGE (baseline)";   python laptop_mic.py --esp $ESP --mode edge
 # window 4
 $host.UI.RawUI.WindowTitle = "ADAPTIVE (ours)";   python laptop_mic.py --esp $ESP
+```
+
+**For the 1-hour showcase, also open:**
+```powershell
+# window 5: hands-free (start it only during that block - it hears everything)
+$host.UI.RawUI.WindowTitle = "HANDS-FREE";  python laptop_mic.py --esp $ESP --listen
+# window 6: typing backup + "under the hood" (tests, logs)
+$host.UI.RawUI.WindowTitle = "TYPE / TOOLS"; python laptop_mic.py --esp $ESP --type
 ```
 
 **Smoke test:** in ADAPTIVE, press Enter and say "look to the left". The robot turns, and the OLED shows `edge ...ms`. Then say "look straight ahead".
@@ -192,7 +205,101 @@ $host.UI.RawUI.WindowTitle = "ADAPTIVE (ours)";   python laptop_mic.py --esp $ES
 
 ---
 
-## 5. If something goes wrong
+## 5. The 1-hour showcase
+
+For a guide meeting, a lab open day, an interview, or anyone who wants to see **everything**. Same setup as above, plus windows 5 and 6. The robot sits in front of you, **blinking and glancing around** while you talk, which is a good opening on its own.
+
+| Time | Block | What it shows |
+|---|---|---|
+| 0:00 | A. The problem | Why a robot shouldn't ask the cloud before it stops |
+| 0:05 | B. The design | Three tiers, the scheduler's rules R0–R5, "the cloud is expensive" |
+| 0:15 | C. Speed | Always-cloud vs always-edge vs adaptive, side by side |
+| 0:25 | D. Understanding and safety | Unknown words, the negation trap, stop, silence, chatter |
+| 0:33 | E. Hands-free | "Robo, look left", ignored conversation, stop without the name |
+| 0:41 | F. Resilience | Internet off, cloud overload fallback, typing backup |
+| 0:46 | G. Under the hood | Decision log, the test suite, code layout, the face firmware |
+| 0:51 | H. Results and honesty | Numbers, findings, limitations |
+| 0:56 | I. What's next | Device tier, learning scheduler, the quadruped body |
+| 1:00 | Q&A | Let them talk to the robot |
+
+### A. The problem (0:00–0:05)
+> Use **section 4, 0:00–1:00** from the 10-minute script, a little slower. Add: *"In my first prototype, everything went to the cloud: median 3.4 seconds per command, worst case 45 seconds. That's the number this project is about."*
+
+**[ADAPTIVE → "look to the left"]** as a teaser: *"Half a second. Keep that number in mind."*
+
+### B. The design (0:05–0:15)
+Show the README diagram (or your architecture slide). Walk through the tiers, then the rules, **one sentence each**:
+
+| Rule | Say |
+|---|---|
+| **R0** Addressed? | *"In hands-free mode it only listens when you say its name, except for stop."* |
+| **R1** Safety | *"Any stop word, anywhere, at any confidence, is handled locally."* |
+| **R2** No speech | *"If nobody spoke, nothing happens. A cloud model once 'heard' stop in pure noise."* |
+| **R3** Edge | *"If the edge understood every word and is confident, it acts: about half a second, offline."* |
+| **R4** Cloud | *"Otherwise the cloud, but the cloud is treated as expensive: only phrases that look like commands, or that were addressed to the robot, are sent."* |
+| **R5** Offline | *"No internet: never guess, say so."* |
+
+Then: *"The edge is helped by a vocabulary hint. Whisper used to hear 'Use your arm' and 'Live'; with the hint it hears 'Raise your arm' and 'Wave'. And the cloud gets a full briefing: what the robot's body can and can't do, its routines, and that people chatting aren't commands."*
+
+### C. Speed (0:15–0:25)
+Follow **run-order steps 1–5** (section 3), then add:
+- **[CLOUD → "dance for me"]** vs **[ADAPTIVE → "dance for me"]**: *"Same request: seconds vs instant, and the routine is a row in the edge grammar, with no firmware change."*
+- Point at the **face**: happy eyes on wave, eyes following the head, the **reply** on screen, then the **tier and milliseconds** underneath.
+
+### D. Understanding and safety (0:25–0:33)
+1. **[ADAPTIVE → "say goodbye"]**: cloud → wave. *"The edge knows what it doesn't know."*
+2. **[EDGE → "don't look left"]** then **[ADAPTIVE → "don't look left"]**: the trap (run-order steps 7–8).
+3. **[ADAPTIVE → "raise your arm"]**, then **"wait, stop!"**: stern face, arm down, edge R1.
+4. **[ADAPTIVE → press Enter, stay silent]**: R2, confused squint.
+5. **[ADAPTIVE → "what's for dinner today?"]**: *Not a robot command*, **no cloud call**. *"In testing, the cloud made the robot raise its arm for 'Happy Monday!'. Chatter is now dropped before it costs anything, or does anything."*
+6. **[TYPE → "ruko"]**: stop. *"Hindi and Telugu stop words too; the cloud also understands Hinglish."*
+
+### E. Hands-free (0:33–0:41)
+Start **window 5** (`--listen`). *Stay quiet for one second while it calibrates.*
+1. **"Robo, look to the left."**: acts.
+2. Talk to the audience normally for a few seconds: the terminal shows `(ignored, not addressed: ...)`. *"It hears us, but we weren't talking to it, so no action and no cloud call."*
+3. **"Robo."** (wide eyes, *Yes?*) … **"wave your hand."**
+4. **"Stop!"** without the name: it stops. *"Safety never waits for politeness."*
+5. **Invite someone from the audience** to try "Robo, dance for me". People remember the moment they talked to it.
+
+**Stop window 5 (Ctrl+C) before you carry on**, or it will react whenever you say its name.
+
+### F. Resilience (0:41–0:46)
+1. **Internet off** (phone: mobile data off, wait ~10 s): run-order steps 11–14. Edge works, cloud commands say *Offline*, stop works. Data back on.
+2. **Cloud overload:** run `python test_cloud_fallback.py` in window 6: *"When Google answered 'overloaded' during my testing, the server now retries on a second model automatically. These tests prove the logic with a fake Gemini, and the log records which model answered."* Point at a real `via gemini-2.5-flash` line in the server window if one appears.
+3. **Typing backup** (window 6): type "look around". *"Same scheduler, no microphone: for noisy rooms, or accessibility."*
+
+### G. Under the hood (0:46–0:51)
+In window 6:
+```powershell
+python test_scheduler.py        # every rule, the grammar, tricks, wake word, the R4 gate
+python test_cloud_fallback.py   # cloud fallback with a fake Gemini
+```
+*"All rules are pure functions with no network or hardware, so they're unit-tested, and the same file is what you see on the slide."*
+
+Then open `server/decision_log.csv` in VS Code or Excel: *"Every command is logged: tier, rule, edge and cloud milliseconds, confidence, which cloud model answered. This is the dataset for the learning scheduler."*
+
+Optional: show the firmware's `drawFace()` (eyes drawn with rounded rectangles, no library) and the GitHub repo with its build log.
+
+### H. Results and honesty (0:51–0:56)
+- If `results/summary.md` exists, show its table: accuracy per category, false actions on noise, latency per mode.
+- Findings worth saying out loud:
+  1. The cloud **hallucinated "stop" and "nod" from pure noise** (dead microphone).
+  2. The cloud **invented actions for chatter** ("Happy Monday!" → raise arm), which led to the R4 gate.
+  3. Whisper mishears short words ("stop" → "out."). The cloud rescued those, so short phrases still go up. That's also why an **on-device keyword spotter** is the real safety net.
+- Limitations: the device tier isn't built yet (microphone damaged while soldering), the thresholds are hand-tuned, and a trick runs to completion before a stop.
+
+### I. What's next (0:56–1:00)
+1. **Device tier**: keyword spotting on the ESP32, once the new microphones arrive.
+2. **Scheduler v2**: a contextual bandit that learns tier choices from the decision log.
+3. **ASTA-style baseline** for comparison with published work.
+4. **New body**: an 8-servo quadruped, already being printed. *"The scheduler doesn't care what body it drives."*
+
+Finish: **[ADAPTIVE → "celebrate"]**, then Q&A.
+
+---
+
+## 6. If something goes wrong
 
 | Problem | What to do | What to say |
 |---|---|---|
@@ -204,7 +311,7 @@ $host.UI.RawUI.WindowTitle = "ADAPTIVE (ours)";   python laptop_mic.py --esp $ES
 | Only typing works, no voice | Check the mic isn't muted and the peak level is in the thousands. | — |
 | No internet at all at the venue | Skip steps 1–2, 6 and 8. Run steps 11–14 as the main point: *"No internet here, which is the best demonstration of the edge."* Last resort: restart the server with `$env:MOCK="1"` **and say out loud that the cloud is simulated.** | — |
 
-## 6. Likely questions, short answers
+## 7. Likely questions, short answers
 
 - **Why not always use the cloud?** Latency (2–10 s here, up to 45 s worst case), cost, and it fails without internet. Stop can't wait for any of that.
 - **Why not always use the edge?** It only understands its grammar, and a naive keyword matcher gets negation wrong ("don't look left" → looks left).
@@ -217,7 +324,7 @@ $host.UI.RawUI.WindowTitle = "ADAPTIVE (ours)";   python laptop_mic.py --esp $ES
 
 ---
 
-## 7. Showcase scenarios (real-life situations you can recreate)
+## 8. Showcase scenarios (real-life situations you can recreate)
 
 Each scenario is a short story: a situation, what you do, what the robot does, and the point it makes. Pick 3–4 for a short meeting, or use them all for a longer showcase.
 

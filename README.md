@@ -38,10 +38,10 @@ mic ──audio──▶ EDGE (laptop CPU): faster-whisper → transcript → ke
 | Rule | Condition | Decision |
 |---|---|---|
 | R0 Addressed? | *Hands-free mode only:* the robot's name isn't said (and it isn't a stop word) | Ignore it: no action, no cloud call, audio not kept |
-| R1 Safety | "stop / halt / wait / freeze" anywhere (no name needed) | `stop` locally, immediately, even at low confidence |
+| R1 Safety | "stop / halt / wait / freeze" (also Hindi *ruko*, Telugu *aagu*) anywhere, no name needed | `stop` locally, immediately, even at low confidence |
 | R2 No speech | Empty transcript or high no-speech probability | Do nothing (blocks hallucinated commands) |
 | R3 Edge | Grammar covers every word, confidence ≥ 0.55, no negation | Act at the edge |
-| R4 Cloud | Unknown words, negation, or low confidence | Escalate to the cloud |
+| R4 Cloud | Unknown words, negation, or low confidence | Escalate to the cloud, **which is treated as expensive**: longer phrases with no command words and not addressed to the robot are dropped (in testing the cloud invented actions for chatter, e.g. "Happy Monday!" → raise arm) |
 | R5 Offline | Network down and R3 doesn't apply | Do nothing and say so. Never guess. |
 
 **How this differs from related work:** DDNN (ICDCS 2017) does device/edge/cloud early exit for image classification. ASTA (arXiv 2512.12769) keeps speech recognition on a Jetson and routes only the LLM step between edge and cloud, based on **device health** (CPU load, temperature, network latency). Willow leaves the local/cloud choice to the user. This project routes on **the command itself** (grammar coverage, ASR confidence, negation, urgency) and combines **automatic three-tier selection**, a **microcontroller tier** and a **safety guarantee** in the scheduling policy.
@@ -68,8 +68,8 @@ A full evaluation (accuracy per command category, false actions on noise, latenc
 |---|---|
 | **Embedded firmware** (C++, ESP32) | I2S microphone capture, HTTP client/server, servo control, OLED UI, button debouncing, GPIO0 clock-conflict fix |
 | **Signal processing** | Diagnosed a failed MEMS mic from spectra (99.9% of energy at 3–10 Hz, 5,198 clipped samples); implemented a DC blocker and a 2nd-order Butterworth 120 Hz high-pass on the MCU |
-| **Edge inference** | faster-whisper (CTranslate2, int8) on CPU; confidence from token log-probabilities |
-| **Cloud integration** | Gemini with structured JSON output, thinking disabled (about 4× lower latency), per-model timeouts, automatic fallback to a second model on 503/504/429/404 |
+| **Edge inference** | faster-whisper (CTranslate2, int8) on CPU; confidence from token log-probabilities; a vocabulary hint that fixed real mishearings ("Use your arm" → "Raise your arm", "Live" → "Wave") |
+| **Cloud integration** | Gemini with a full robot briefing (body limits, routines, chatter rules, Hindi/Telugu), structured JSON output, thinking disabled (about 4× lower latency), per-model timeouts, automatic fallback to a second model on 503/504/429/404 |
 | **Scheduling policy** | Rule-based tier selection with a hard safety guarantee; pure-function design, unit-tested (rules, tricks and cloud fallback) |
 | **Backend** | Async FastAPI service, per-request decision logging for evaluation |
 | **Hardware** | Separate servo power rail with shared ground and bulk capacitance; an ESP32 used as a short-circuit tester when no multimeter was available |
@@ -119,7 +119,7 @@ python laptop_mic.py --esp <esp32-ip> --mode cloud    # always-cloud baseline
 python laptop_mic.py --esp <esp32-ip> --type          # type commands instead of speaking
 python laptop_mic.py --esp <esp32-ip> --listen        # hands-free: "Robo, look left" (no key press)
 ```
-The full live-demo walkthrough, with a 10-minute talk script, is in [`DEMO.md`](DEMO.md).
+The live-demo guide is in [`DEMO.md`](DEMO.md): a 10-minute evaluation talk and a 1-hour showcase.
 
 **Server options:** `$env:MODE="adaptive|edge|cloud"`, `$env:GEMINI_MODEL=...` (primary), `$env:GEMINI_FALLBACK="model-a,model-b"` (tried on 503/504/429/404), `$env:CLOUD_TIMEOUT_S=10` (per model), `$env:WHISPER_MODEL="tiny.en"`, `$env:MOCK="1"` (fakes the cloud, no key needed).
 
