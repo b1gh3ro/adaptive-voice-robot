@@ -252,7 +252,8 @@ Follow **run-order steps 1–5** (section 3), then add:
 3. **[ADAPTIVE → "raise your arm"]**, then **"wait, stop!"**: stern face, arm down, edge R1.
 4. **[ADAPTIVE → press Enter, stay silent]**: R2, confused squint.
 5. **[ADAPTIVE → "what's for dinner today?"]**: *Not a robot command*, **no cloud call**. *"In testing, the cloud made the robot raise its arm for 'Happy Monday!'. Chatter is now dropped before it costs anything, or does anything."*
-6. **[TYPE → "ruko"]**: stop. *"Hindi and Telugu stop words too; the cloud also understands Hinglish."*
+6. **[ADAPTIVE → "I'm so happy!"]**, then **"I'm feeling tired"**: Robo reciprocates (celebrates, then comforts). *"Common feelings are handled at the edge; anything subtler, like Hinglish, goes to the cloud, which is told to respond in kind."*
+7. **[TYPE → "ruko"]**: stop. *"Hindi and Telugu stop words too; the cloud also understands Hinglish."*
 
 ### E. Hands-free (0:33–0:41)
 Start **window 5** (`--listen`). *Stay quiet for one second while it calibrates.*
@@ -341,6 +342,7 @@ Each scenario is a short story: a situation, what you do, what the robot does, a
 | 9 | **"Same command, three systems"**: the latency comparison | Say "wave your hand" in CLOUD, EDGE and ADAPTIVE | ~2–10 s vs ~0.5–1 s vs ~0.5–1 s | Adaptive matches the edge's speed and the cloud's understanding |
 | 10 | **"Party mode"**: a fun closer | "dance for me", "celebrate", "spin your arm" | Routines, happy eyes | New behaviours are just grammar rows, with no firmware change |
 | 11 | **"Hands-free, by name"**: talk to it like a person, no key press | `python laptop_mic.py --esp $ESP --listen`. Say "**Robo, look left**"; then "look right" *without* the name (ignored); then "Robo" alone (wide eyes, *Yes?*) followed by "wave your hand"; then just "**stop**" | Acts only when addressed by name. Chatter is ignored without a cloud call, but **stop works without the name** | Natural interaction, with safety still first. Use it in a *quiet* room; keep the Enter-key windows as backup |
+| 13 | **"Robo matches your mood"** | ADAPTIVE: "I'm so happy!", then "I'm feeling tired today", "I'm bored", "thank you Robo" | Happy routine (*Yay! Me too!*), a gentle nod (*Aww, I'm here for you*), a dance, nod + wave (*Thank you!*): all at the edge, instantly | It has a personality, and it still costs nothing. "I'm happy, now stop" still stops |
 | 12 | **"Loud room"**: the mic can't cope | `python laptop_mic.py --esp $ESP --type`, then type the same commands | Same scheduler, no Whisper | The pipeline isn't tied to one input method (accessibility) |
 
 ### What the face means (point at it while you demo)
@@ -354,5 +356,7 @@ Each scenario is a short story: a situation, what you do, what the robot does, a
 | Wide eyes | Listening (BOOT voice mode) |
 | Eyes looking up | Thinking (waiting for the server) |
 | One eye squinting | Nothing to do: silence, offline, or the cloud failed |
-| Half-closed | Sleepy after a minute with no commands; any command wakes it |
+| Half-closed, head drooping | Sleepy after a minute with no commands; any command wakes it and it straightens up |
+| Little head shake | "Hmm?": nothing to do (silence, not a command, offline) |
+| Head perks up | Heard its name in hands-free mode |
 | Bottom line | Which tier answered and how long it took, e.g. `edge 523ms` (the IP address at boot) |
