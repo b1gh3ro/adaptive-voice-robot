@@ -39,12 +39,17 @@
 #define OLED_SDA_PIN  21
 #define OLED_SCL_PIN  22
 #define SERVO_PAN_PIN 18   // servo 1: "head" (look left / right)
-#define SERVO_ARM_PIN 19   // servo 2: "arm" (wave / raise / lower)
+#define SERVO_ARM_PIN 19   // servo 2: the robot's RIGHT arm (wave / raise / lower)
+#define SERVO_ARM2_PIN 23  // servo 3: the robot's LEFT arm (mounted mirrored on the other side)
 #define BUTTON_PIN    0    // the BOOT button on the dev board
 
 // Servo limits: 0 and 180 can push an MG90S into its end stop (buzzing, heat).
 #define ARM_REST      15   // arm down. Raise if the arm still buzzes at rest
 #define ARM_UP        160  // arm up. Lower if it buzzes when raised
+// Left arm: mirror-mounted, so its angles run the other way. If it points UP at rest
+// after flashing, swap these two numbers.
+#define ARM2_REST     165
+#define ARM2_UP       20
 
 // Audio settings
 #define SAMPLE_RATE     16000
@@ -62,7 +67,8 @@
 
 Adafruit_SSD1306 display(128, 64, &Wire, -1);
 Servo panServo;
-Servo armServo;
+Servo armServo;    // right arm
+Servo armServo2;   // left arm
 int16_t* audioBuffer = nullptr;
 bool micOk = false;   // set by setupMic(); voice mode is skipped if the mic failed
 WebServer web(80);   // lets the laptop send actions directly (laptop-mic mode)
@@ -329,6 +335,7 @@ void doAction(const String& action) {
     if (action == "stop") setFace(MOOD_STERN, 2500); else setFace(MOOD_NORMAL);
     setPan(90);
     armServo.write(ARM_REST);
+    armServo2.write(ARM2_REST);
   } else if (action == "look_left") {
     lookX = 1; setFace(MOOD_NORMAL);      // eyes follow the head
     setPan(150);
@@ -348,6 +355,28 @@ void doAction(const String& action) {
       armServo.write(100); delay(300);
     }
     armServo.write(ARM_REST);
+  } else if (action == "raise_left_arm") {
+    setFace(MOOD_HAPPY, 2000);
+    armServo2.write(ARM2_UP);
+  } else if (action == "lower_left_arm") {
+    setFace(MOOD_NORMAL);
+    armServo2.write(ARM2_REST);
+  } else if (action == "raise_arms") {          // both arms up: "hooray!"
+    setFace(MOOD_HAPPY, 2500);
+    armServo.write(ARM_UP);
+    armServo2.write(ARM2_UP);
+  } else if (action == "lower_arms") {
+    setFace(MOOD_NORMAL);
+    armServo.write(ARM_REST);
+    armServo2.write(ARM2_REST);
+  } else if (action == "wave_both") {           // two-handed wave, arms in turn
+    setFace(MOOD_HAPPY, 2500);
+    for (int i = 0; i < 3; i++) {
+      armServo.write(ARM_UP);  armServo2.write((ARM2_UP + ARM2_REST) / 2); delay(300);
+      armServo.write(100);     armServo2.write(ARM2_UP);                  delay(300);
+    }
+    armServo.write(ARM_REST);
+    armServo2.write(ARM2_REST);
   } else if (action == "nod") {
     setFace(MOOD_HAPPY, 2000);
     for (int i = 0; i < 2; i++) {
@@ -511,8 +540,10 @@ void setup() {
 
   panServo.setPeriodHertz(50);
   armServo.setPeriodHertz(50);
+  armServo2.setPeriodHertz(50);
   panServo.attach(SERVO_PAN_PIN, 500, 2400);
   armServo.attach(SERVO_ARM_PIN, 500, 2400);
+  armServo2.attach(SERVO_ARM2_PIN, 500, 2400);
   doAction("center");
 
   audioBuffer = (int16_t*)malloc(NUM_SAMPLES * sizeof(int16_t));

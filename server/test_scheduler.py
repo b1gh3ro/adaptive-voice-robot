@@ -18,11 +18,19 @@ PARSE_CASES = [
     ("look around", ["look_left", "look_right", "center"], True),
     ("hello", ["wave"], True),
     ("do a backflip", [], False),                # unknown -> not understood
-    ("dance for me", ["look_left", "wave", "look_right", "wave", "nod", "center"], True),  # trick
+    ("dance for me", ["look_left", "wave", "look_right", "wave_both", "nod", "center"], True),  # trick
     ("shake your head", ["look_left", "look_right", "look_left", "look_right", "center"], True),
-    ("let's celebrate", ["raise_arm", "nod", "wave", "lower_arm"], True),
-    ("spin your arm", ["raise_arm", "lower_arm"] * 3, True),
-    ("do the windmill", ["raise_arm", "lower_arm"] * 3, True),
+    ("let's celebrate", ["raise_arms", "nod", "wave_both", "lower_arms"], True),
+    ("spin your arm", ["raise_arm", "lower_arm", "raise_left_arm", "lower_left_arm"] * 2, True),
+    ("do the windmill", ["raise_arm", "lower_arm", "raise_left_arm", "lower_left_arm"] * 2, True),
+    # two arms: singular = right arm (default), "left" = left arm, plural = both
+    ("raise your right arm", ["raise_arm"], True),
+    ("raise your left arm", ["raise_left_arm"], True),
+    ("put your left hand down", ["lower_left_arm"], True),
+    ("hands up", ["raise_arms"], True),
+    ("put your hands down", ["lower_arms"], True),
+    ("wave both hands", ["wave_both"], True),
+    ("look left and raise your left arm", ["look_left", "raise_left_arm"], True),
     ("wave three times", ["wave"], False),       # modifier the edge can't do
     ("it's all right now", [], False),           # "right" must not trigger look_right
 ]

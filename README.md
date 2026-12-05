@@ -80,10 +80,10 @@ The firmware executes a list of primitive moves in order (`/do?a=look_left,wave,
 
 | Say | Sequence |
 |---|---|
-| "dance" | look left → wave → look right → wave → nod → centre |
+| "dance" | look left → wave → look right → two-handed wave → nod → centre |
 | "shake your head" | left → right → left → right → centre |
-| "celebrate" | arm up → nod → wave → arm down |
-| "spin your arm" | full arm sweep ×3 |
+| "celebrate" | both arms up → nod → two-handed wave → arms down |
+| "spin your arm" | windmill: right and left arms take turns |
 
 Negation still escalates ("**don't** dance" goes to the cloud), and "stop" is still always decided at the edge. (Known limitation: the firmware finishes the current sequence before it processes the next request, so a "stop" spoken mid-trick takes effect once the trick ends. Making sequences interruptible is on the roadmap.)
 
@@ -143,7 +143,7 @@ ESP32 (38-pin), INMP441 I2S microphone, SSD1306 OLED, MG90S servos, a 5 V supply
 | INMP441 VDD / GND / L/R | 3V3 / GND / GND | 3.3 V only |
 | INMP441 WS / SCK / SD | GPIO 25 / 26 / 33 | |
 | OLED VCC / GND / SDA / SCL | 3V3 / GND / 21 / 22 | |
-| Servo signal | GPIO 18 (head pan), GPIO 19 (arm) | |
+| Servo signal | GPIO 18 (head pan), GPIO 19 (right arm), GPIO 23 (left arm) | |
 | Servo + / − | separate 5 V supply | **not** from the ESP32 |
 | Supply GND | ESP32 GND | common ground is required |
 | 1000 µF capacitor | across servo 5 V and GND | |

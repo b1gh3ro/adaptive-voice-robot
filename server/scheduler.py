@@ -28,7 +28,9 @@ import re
 
 ALLOWED_ACTIONS = [
     "stop", "center", "look_left", "look_right",
-    "raise_arm", "lower_arm", "wave", "nod",
+    "raise_arm", "lower_arm", "wave", "nod",               # *_arm / wave = the robot's RIGHT arm
+    "raise_left_arm", "lower_left_arm",                    # the LEFT arm
+    "raise_arms", "lower_arms", "wave_both",               # both arms
 ]
 
 # Includes Hindi "ruko"/"ruk jao" and Telugu "aagu"/"aapu" (typed text, or when Whisper catches them)
@@ -52,10 +54,24 @@ GRAMMAR = [
     (r"\b(?:look|turn|face|go|head)\w*\s+(?:to\s+)?(?:the\s+|your\s+)?left\b|^left$", ["look_left"]),
     (r"\b(?:look|turn|face|go|head)\w*\s+(?:to\s+)?(?:the\s+|your\s+)?right\b|^right$", ["look_right"]),
     (r"\b(?:center|centre|reset)\b|\bstraight(?:\s+ahead)?\b|\bface\s+forward\b|\blook\s+forward\b", ["center"]),
-    (r"\bwav(?:e|es|ing)(?:\s+(?:your\s+|the\s+|a\s+)?(?:hand|arm)s?)?\b|\bsay\s+(?:hi|hello)\b|^(?:hi|hello)$", ["wave"]),
+    # One arm (singular "arm"/"hand"; "right" is optional - it's the default arm)
+    (r"\bwav(?:e|es|ing)(?:\s+(?:your\s+|the\s+|a\s+)?(?:right\s+)?(?:hand|arm))?\b|\bsay\s+(?:hi|hello)\b|^(?:hi|hello)$", ["wave"]),
     (r"\bnod(?:s|ding)?\b|\bsay\s+yes\b|^yes$", ["nod"]),
-    (r"\b(?:raise|lift)\s+(?:up\s+)?(?:the\s+|your\s+)?(?:arm|hand)\b|\b(?:arm|hand)s?\s+up\b|\bput\s+(?:your\s+|the\s+)?(?:arm|hand)\s+up\b|^up$", ["raise_arm"]),
-    (r"\b(?:lower|drop)\s+(?:the\s+|your\s+)?(?:arm|hand)\b|\b(?:arm|hand)s?\s+down\b|\bput\s+(?:your\s+|the\s+)?(?:arm|hand)\s+down\b|^down$", ["lower_arm"]),
+    (r"\b(?:raise|lift)\s+(?:up\s+)?(?:the\s+|your\s+)?(?:right\s+)?(?:arm|hand)\b|\b(?:right\s+)?(?:arm|hand)\s+up\b"
+     r"|\bput\s+(?:your\s+|the\s+)?(?:right\s+)?(?:arm|hand)\s+up\b|^up$", ["raise_arm"]),
+    (r"\b(?:lower|drop)\s+(?:the\s+|your\s+)?(?:right\s+)?(?:arm|hand)\b|\b(?:right\s+)?(?:arm|hand)\s+down\b"
+     r"|\bput\s+(?:your\s+|the\s+)?(?:right\s+)?(?:arm|hand)\s+down\b|^down$", ["lower_arm"]),
+    # The left arm
+    (r"\b(?:raise|lift)\s+(?:up\s+)?(?:the\s+|your\s+)?left\s+(?:arm|hand)\b|\bleft\s+(?:arm|hand)\s+up\b"
+     r"|\bput\s+(?:your\s+|the\s+)?left\s+(?:arm|hand)\s+up\b", ["raise_left_arm"]),
+    (r"\b(?:lower|drop)\s+(?:the\s+|your\s+)?left\s+(?:arm|hand)\b|\bleft\s+(?:arm|hand)\s+down\b"
+     r"|\bput\s+(?:your\s+|the\s+)?left\s+(?:arm|hand)\s+down\b", ["lower_left_arm"]),
+    # Both arms (plural "arms"/"hands")
+    (r"\b(?:raise|lift|put)\s+(?:up\s+)?(?:both\s+(?:your\s+)?|your\s+|the\s+)?(?:arms|hands)(?:\s+up)?\b"
+     r"|\b(?:both\s+)?(?:arms|hands)\s+up\b|\bhands\s+in\s+the\s+air\b|\bhooray\b", ["raise_arms"]),
+    (r"\b(?:lower|drop|put)\s+(?:both\s+(?:your\s+)?|your\s+|the\s+)?(?:arms|hands)(?:\s+down)?\b"
+     r"|\b(?:both\s+)?(?:arms|hands)\s+down\b", ["lower_arms"]),
+    (r"\bwav(?:e|es|ing)\s+(?:with\s+)?(?:both\s+(?:your\s+)?|your\s+|the\s+)?(?:hands|arms)\b|\bwave\s+both\b", ["wave_both"]),
 ]
 
 # Tricks: named sequences of the basic moves above. The ESP32 runs an action list in
@@ -63,25 +79,25 @@ GRAMMAR = [
 TRICKS = [
     # (name, pattern, actions, OLED reply). The names are also given to the cloud model.
     ("dance", r"\b(?:do\s+(?:a\s+)?)?danc(?:e|ing)\b",
-     ["look_left", "wave", "look_right", "wave", "nod", "center"], "Let's dance!"),
+     ["look_left", "wave", "look_right", "wave_both", "nod", "center"], "Let's dance!"),
     ("shake head (no)", r"\bshake\s+(?:your\s+|the\s+)?head\b",
      ["look_left", "look_right", "look_left", "look_right", "center"], "Nope!"),
     ("celebrate", r"\bcelebrat(?:e|ion)\b|\bparty\b",
-     ["raise_arm", "nod", "wave", "lower_arm"], "Woohoo!"),
-    ("windmill (spin arm)",
+     ["raise_arms", "nod", "wave_both", "lower_arms"], "Woohoo!"),
+    ("windmill (arms take turns)",
      r"\bwindmill\b|\bhelicopter\b|\b(?:spin|swing|flap)\s+(?:your\s+|the\s+)?(?:arm|hand)s?\b",
-     ["raise_arm", "lower_arm"] * 3, "Wheee!"),
+     ["raise_arm", "lower_arm", "raise_left_arm", "lower_left_arm"] * 2, "Wheee!"),
     # Reacting to how you feel - Robo reciprocates
     ("share joy (you're happy)",
      r"\b(?:i'?m|i am|feeling|feel)\s+(?:so\s+|very\s+|really\s+)?(?:happy|excited|great|good)\b"
      r"|\bhaving\s+(?:so\s+much\s+|a\s+lot\s+of\s+)?fun\b|\b(?:yay|woohoo|awesome)\b",
-     ["wave", "nod", "raise_arm", "lower_arm"], "Yay! Me too!"),
+     ["wave_both", "nod", "raise_arms", "lower_arms"], "Yay! Me too!"),
     ("comfort (you're sad)",
      r"\b(?:i'?m|i am|feeling|feel)\s+(?:so\s+|very\s+|really\s+|a\s+bit\s+)?(?:sad|upset|tired|down|lonely)\b"
      r"|\b(?:i'?m|i am|feeling)\s+not\s+(?:so\s+|very\s+)?(?:happy|good|okay|ok|well|fine)\b",
      ["nod", "center"], "Aww, I'm here for you"),
     ("cheer up (you're bored)", r"\b(?:i'?m|i am|feeling)\s+(?:so\s+|very\s+|really\s+)?bored\b",
-     ["look_left", "wave", "look_right", "wave", "nod", "center"], "Let's dance!"),
+     ["look_left", "wave", "look_right", "wave_both", "nod", "center"], "Let's dance!"),
     ("say thanks (compliment)",
      r"\bthank(?:s|\s+you)\b|\bgood\s+(?:job|boy|robot)\b|\bwell\s+done\b|\b(?:i\s+)?love\s+you\b"
      r"|\byou(?:'re|\s+are)\s+(?:so\s+|very\s+)?(?:awesome|cool|the\s+best|amazing|cute)\b",
@@ -96,7 +112,7 @@ FILLER = {
     "please", "can", "could", "would", "will", "you", "robot", "buddy", "hey",
     "ok", "okay", "the", "your", "to", "a", "now", "and", "then", "me", "at",
     "just", "kindly", "go", "it", "up", "for", "us", "also", "too", "quickly",
-    "let's", "lets", "do", "robo",
+    "let's", "lets", "do", "robo", "both",
     "i", "i'm", "im", "so", "really", "very", "today", "oh", "wow", "much",   # feelings talk
 }
 
@@ -108,6 +124,8 @@ EDGE_REPLIES = {
     "stop": "Stopped.", "center": "Looking ahead.", "look_left": "Looking left.",
     "look_right": "Looking right.", "raise_arm": "Arm up!", "lower_arm": "Arm down.",
     "wave": "Hello!", "nod": "Yes!",
+    "raise_left_arm": "Left arm up!", "lower_left_arm": "Arm down.",
+    "raise_arms": "Hooray!", "lower_arms": "Arms down.", "wave_both": "Hello hello!",
 }
 
 

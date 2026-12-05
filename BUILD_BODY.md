@@ -37,6 +37,14 @@ Power everything and open `http://192.168.1.25/do?a=center`. The servos move to 
 3. Screw the single-arm horn on, pointing **down** (the rest position).
 4. Hot-glue or screw an ice-cream stick (about 8 cm) to the horn. That's the arm.
 
+## 3b. Second arm (left arm, GPIO 23)
+Same as step 3, on the **opposite side wall**: same hole size and height, shaft end towards the **front**.
+1. Wire it: yellow → **GPIO 23**, red/brown → the 5 V rail (like the other servos).
+2. Flash the firmware, power on, open `/do?a=center`. Both arms go to rest.
+3. Fit the single-arm horn pointing **down**, then glue on the arm strips.
+4. Test `/do?a=raise_left_arm`, then `/do?a=lower_left_arm`. **If the left arm points UP at rest**, swap the two numbers `ARM2_REST` and `ARM2_UP` near the top of the firmware (it's mounted mirrored, so its angles run the other way) and flash again.
+5. Try `/do?a=raise_arms` and `/do?a=wave_both`.
+
 ## 4. Inside the body
 - Place the ESP32 and the small power rail inside, and stick them down with double-sided tape.
 - Cut a hole at the back for the ESP32's USB cable and the servo charger cable.
