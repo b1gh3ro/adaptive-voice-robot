@@ -85,7 +85,7 @@ The firmware executes a list of primitive moves in order (`/do?a=look_left,wave,
 | "celebrate" | both arms up → nod → two-handed wave → arms down |
 | "spin your arm" | windmill: right and left arms take turns |
 
-Negation still escalates ("**don't** dance" goes to the cloud), and "stop" is still always decided at the edge. (Known limitation: the firmware finishes the current sequence before it processes the next request, so a "stop" spoken mid-trick takes effect once the trick ends. Making sequences interruptible is on the roadmap.)
+Negation still escalates ("**don't** dance" goes to the cloud), and "stop" is still always decided at the edge. The robot keeps listening **while it moves**: "stop" freezes it instantly, even mid-dance, and any new command replaces the routine in progress.
 
 ## Status and roadmap
 
@@ -155,7 +155,6 @@ ESP32 (38-pin), INMP441 I2S microphone, SSD1306 OLED, MG90S servos, a 5 V supply
 - Scheduler v1 thresholds are hand-tuned.
 - The keyword grammar is English-only, so other languages always go to the cloud.
 - Very short single-word commands ("wave") are sometimes misheard by Whisper `base.en`; the scheduler then escalates to the cloud, which is correct but slower.
-- A trick runs to completion before the next command is processed, so "stop" mid-trick waits for the trick to end.
 
 ---
 

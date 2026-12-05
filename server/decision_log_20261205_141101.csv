@@ -1,0 +1,65 @@
+timestamp,mode,tier,rule,edge_ms,cloud_ms,server_ms,confidence,no_speech,edge_transcript,transcript,actions,audio_file,error
+2026-12-04T21:34:24,adaptive,edge,R3-edge-confident,566,0,706,0.817,0.038,Look to the left.,Look to the left.,look_left,20261204_213424_048579.wav,
+2026-12-04T21:34:41,adaptive,cloud,R4-cloud-unknown-words,486,9992,10478,0.765,0.093,Dance for me.,Dance for me,wave,20261204_213430_985408.wav,
+2026-12-04T21:34:54,adaptive,edge,R1-safety-stop,412,0,481,0.63,0.216,Stop.,Stop.,stop,20261204_213453_546903.wav,
+2026-12-04T21:36:09,adaptive,cloud,R4-cloud-unknown-words,475,7934,8508,0.522,0.172,Dance for me.,dance for me,wave,20261204_213600_666302.wav,
+2026-12-04T21:36:24,adaptive,edge,R4-cloud-unknown-words+cloud-failed,429,8601,9105,0.726,0.081,Dance for me.,Dance for me.,,20261204_213615_624362.wav,"ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+2026-12-04T21:39:00,adaptive,edge,R4-cloud-unknown-words+cloud-failed,443,9908,10411,0.438,0.083,The iPad of the Year.,The iPad of the Year.,,20261204_213849_708378.wav,"ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+2026-12-04T21:39:18,adaptive,edge,R4-cloud-unknown-words+cloud-failed,400,9481,9966,0.758,0.176,Dance for me.,Dance for me.,,20261204_213908_408874.wav,"ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+2026-12-04T21:41:38,adaptive,edge,R4-cloud-unknown-words+cloud-failed,1773,2366,4267,0.32,0.341,And I'm going to do the first part of the lecture.,And I'm going to do the first part of the lecture.,,20261204_214134_446566.wav,"ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite"
+2026-12-04T21:41:49,adaptive,edge,R4-cloud-unknown-words+cloud-failed,439,580,1068,0.846,0.078,Dance for me.,Dance for me.,,20261204_214148_474156.wav,"ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite"
+2026-12-04T21:43:04,adaptive,edge,R4-cloud-unknown-words+cloud-failed,465,2287,2819,0.84,0.086,Dance for me.,Dance for me.,,20261204_214301_741011.wav,"ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite"
+2026-12-04T21:44:18,adaptive,edge,R4-cloud-unknown-words+cloud-failed,499,4559,5109,0.853,0.067,Dance for me.,Dance for me.,,20261204_214413_804980.wav,"ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAIL"
+2026-12-04T21:44:41,adaptive,cloud,R4-cloud-unknown-words,548,5491,6039,0.538,0.103,Thanks for me.,Dance for me,wave nod,20261204_214435_352592.wav,
+2026-12-04T21:44:50,adaptive,edge,R4-cloud-unknown-words+cloud-failed,431,1934,2445,0.668,0.084,Dance for me.,Dance for me.,,20261204_214448_491744.wav,"ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAIL"
+2026-12-05T00:50:17,adaptive,cloud,R4-cloud-negation,1588,7359,9110,0.36,0.19,Not,nod,nod,20261205_005008_702625.wav,
+2026-12-05T00:50:36,adaptive,cloud,R4-cloud-unknown-words,585,10851,11509,0.416,0.149,They know.,say no,,20261205_005024_947806.wav,
+2026-12-05T01:23:26,adaptive,cloud,R4-cloud-unknown-words,1331,3103,4554,0.696,0.063,Dance for five minutes.,dance for 5 minutes,wave,20261205_012321_614583.wav,
+2026-12-05T01:23:29,adaptive,edge-reject,R2-no-speech,906,0,908,0.0,1.0,,,,20261205_012329_052758.wav,
+2026-12-05T01:23:33,adaptive,edge-reject,R2-no-speech,1008,0,1073,0.0,1.0,,,,20261205_012332_753859.wav,
+2026-12-05T01:23:39,adaptive,cloud,R4-cloud-unknown-words,946,2231,3179,0.707,0.401,Done.,,,20261205_012336_644096.wav,
+2026-12-05T01:23:45,adaptive,cloud,R4-cloud-unknown-words,867,2135,3003,0.633,0.204,5 minutes. Move everything.,move every,,20261205_012342_631568.wav,
+2026-12-05T01:23:49,adaptive,edge-reject,R2-no-speech,988,0,1061,0.0,1.0,,,,20261205_012348_495224.wav,
+2026-12-05T01:24:12,adaptive,cloud,R4-cloud-unknown-words,1017,4980,6054,0.48,0.132,move everything for,move everything for,,20261205_012406_100555.wav,
+2026-12-05T01:24:31,adaptive,cloud,R4-cloud-unknown-words,879,2438,3384,0.78,0.172,Move everything 10 times.,move everything 10 times,,20261205_012428_179937.wav,
+2026-12-05T01:24:48,adaptive,cloud,R4-cloud-unknown-words,1035,2584,3678,0.831,0.049,Wave and shake your head.,wave and shake your head,wave nod,20261205_012444_414047.wav,
+2026-12-05T01:25:03,adaptive,cloud,R4-cloud-unknown-words,967,5569,6588,0.774,0.036,Shake your hand.,Shake your hand.,wave,20261205_012456_558400.wav,
+2026-12-05T01:25:12,adaptive,cloud,R4-cloud-unknown-words,995,2120,3179,0.408,0.076,Stay known.,stay no,stop,20261205_012509_174508.wav,
+2026-12-05T01:25:24,adaptive,cloud,R4-cloud-unknown-words,932,2159,3142,0.816,0.062,shake your head,Shake your head.,look_left look_right center,20261205_012520_934796.wav,
+2026-12-05T01:25:32,adaptive,cloud,R4-cloud-unknown-words,917,2221,3139,0.83,0.083,Take your head 10 times.,Shake your head ten times.,nod nod nod nod nod nod nod nod,20261205_012529_663459.wav,
+2026-12-05T01:25:55,adaptive,cloud,R4-cloud-unknown-words,1030,4625,5728,0.629,0.212,Shake your head 10 times while,"Shake your head ten times, why",,20261205_012549_838515.wav,
+2026-12-05T01:26:07,adaptive,cloud,R4-cloud-unknown-words,917,4266,5236,0.811,0.145,Take your head 10 times while moving your hand 10.,Shake your head ten times while moving your hand ten,nod,20261205_012602_629666.wav,
+2026-12-05T01:26:36,adaptive,cloud,R4-cloud-negation,994,3586,4632,0.671,0.072,Say no.,say no,nod,20261205_012631_759964.wav,
+2026-12-05T01:26:47,adaptive,cloud,R4-cloud-unknown-words,964,4463,5480,0.859,0.085,Move your hand.,move your hand,raise_arm,20261205_012642_247421.wav,
+2026-12-05T01:51:25,adaptive,cloud,R4-cloud-unknown-words,1319,1957,3394,0.784,0.157,Move your hand.,move your hand,raise_arm,20261205_015121_716541.wav,
+2026-12-05T01:51:43,adaptive,edge,R4-cloud-unknown-words+cloud-failed,935,1799,2788,0.847,0.044,Move your hand.,Move your hand.,,20261205_015140_837626.wav,"ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAIL"
+2026-12-05T01:51:52,adaptive,cloud,R4-cloud-unknown-words,996,2589,3585,0.843,0.044,Shake your head.,Shake your head.,nod,20261205_015148_844148.wav,
+2026-12-05T01:52:20,adaptive,cloud,R4-cloud-unknown-words,949,2422,3428,0.624,0.154,Take your head.,take you head,,20261205_015217_050942.wav,
+2026-12-05T01:52:29,adaptive,cloud,R4-cloud-unknown-words,1009,1821,2831,0.913,0.034,Shake your head.,Shake your head.,look_left look_right center,20261205_015226_248567.wav,
+2026-12-05T01:52:41,adaptive,cloud,R4-cloud-unknown-words,964,2673,3698,0.85,0.072,Move your hand.,move your hand,raise_arm,20261205_015237_337614.wav,
+2026-12-05T01:59:56,adaptive,cloud,R4-cloud-unknown-words,1104,5958,7203,0.685,0.078,pin your head.,spin your head,look_left look_right center,20261205_015949_251564.wav,
+2026-12-05T02:00:06,adaptive,cloud,R4-cloud-unknown-words,864,2631,3544,0.825,0.083,Spin your arms.,spin your arm,raise_arm,20261205_020003_319742.wav,
+2026-12-05T02:00:20,adaptive,cloud,R4-cloud-unknown-words,2536,5586,8189,0.366,0.366,I'm done.,dance,wave,20261205_020012_369111.wav,
+2026-12-05T02:00:41,adaptive,cloud,R4-cloud-unknown-words,894,4298,5259,0.493,0.081,Danced.,dance,wave,20261205_020035_907688.wav,
+2026-12-05T02:07:13,adaptive,cloud,R4-cloud-unknown-words,1390,2387,3894,0.409,0.166,Wave 10 times,wave 10 times,wave,20261205_020709_670903.wav,
+2026-12-05T02:07:19,adaptive,cloud,R4-cloud-unknown-words,931,1473,2404,0.526,0.263,Dope.,stop,stop,20261205_020716_900402.wav,
+2026-12-05T02:07:29,adaptive,edge,R4-cloud-unknown-words+cloud-failed,929,2109,3092,0.864,0.023,Shake your head 20 times,Shake your head 20 times,,20261205_020726_884665.wav,"ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAIL"
+2026-12-05T02:07:45,adaptive,cloud,R4-cloud-unknown-words,1070,2126,3250,0.815,0.044,Take your head 20 times.,Shake your head 20 times.,nod,20261205_020742_290255.wav,
+2026-12-05T02:07:53,adaptive,cloud,R4-cloud-unknown-words,928,2500,3431,0.8,0.202,Take your head.,take your head,nod,20261205_020749_612170.wav,
+2026-12-05T02:08:06,adaptive,cloud,R4-cloud-negation,933,2051,3052,0.748,0.159,Say no a hundred times.,Say no 100 times,,20261205_020803_716727.wav,
+2026-12-05T02:08:23,adaptive,cloud,R4-cloud-unknown-words,1095,5702,6848,0.841,0.238,"Go from right to left, left to right.",go from right to left left to right,look_right look_left look_left look_right,20261205_020816_804787.wav,
+2026-12-05T02:08:28,adaptive,edge,R1-safety-stop,936,0,989,0.62,0.041,Stop.,Stop.,stop,20261205_020827_934876.wav,
+2026-12-05T02:08:51,adaptive,edge,R4-cloud-unknown-words+cloud-failed,912,2056,3036,0.909,0.126,Dance for me.,Dance for me.,,20261205_020848_276524.wav,"ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAIL"
+2026-12-05T02:09:15,adaptive,cloud,R4-cloud-unknown-words,994,5960,7011,0.807,0.121,Dance for me.,Dance for me,wave nod,20261205_020908_543749.wav,
+2026-12-05T02:12:27,adaptive,edge,R3-edge-confident,1233,0,1343,0.813,0.068,Look to the right.,Look to the right.,look_right,20261205_021226_478780.wav,
+2026-12-05T02:12:36,adaptive,edge,R3-edge-confident,984,0,985,0.899,0.023,Look to the left.,Look to the left.,look_left,20261205_021235_775241.wav,
+2026-12-05T02:13:03,adaptive,cloud,R4-cloud-unknown-words,881,6190,7122,0.74,0.035,Use your arm.,raise your arm,raise_arm,20261205_021256_489138.wav,
+2026-12-05T02:13:22,adaptive,cloud,R4-cloud-unknown-words,855,3392,4302,0.47,0.185,Live.,wave,wave,20261205_021317_731778.wav,
+2026-12-05T02:13:46,adaptive,edge,R3-edge-confident,959,0,1005,0.782,0.018,Look around.,Look around.,look_left look_right center,20261205_021345_195590.wav,
+2026-12-05T02:14:13,adaptive,cloud,R4-cloud-negation,922,2039,3017,0.552,0.112,Don't,dance,wave,20261205_021410_281200.wav,
+2026-12-05T02:17:28,adaptive,edge,R3-edge-confident,0,0,139,1.0,0.0,look left,look left,look_left,,
+2026-12-05T02:17:35,edge,edge,edge-only,0,0,0,1.0,0.0,don't look left,don't look left,look_left,,
+2026-12-05T02:17:35,edge,edge,edge-only,0,0,0,1.0,0.0,dance for me,dance for me,look_left wave look_right wave nod center,,
+2026-12-05T02:17:35,edge,edge,R1-safety-stop,0,0,0,1.0,0.0,look left no wait stop,look left no wait stop,stop,,
+2026-12-05T02:17:36,adaptive,edge,R3-edge-confident,0,0,0,1.0,0.0,dance for me,dance for me,look_left wave look_right wave nod center,,
+2026-12-05T02:17:36,adaptive,edge,R1-safety-stop,0,0,1,1.0,0.0,look left no wait stop,look left no wait stop,stop,,

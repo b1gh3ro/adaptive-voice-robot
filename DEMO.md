@@ -354,7 +354,8 @@ Optional: show the firmware's `drawFace()` (eyes drawn with rounded rectangles, 
   1. The cloud **hallucinated "stop" and "nod" from pure noise** (dead microphone).
   2. The cloud **invented actions for chatter** ("Happy Monday!" → raise arm), which led to the R4 gate.
   3. Whisper mishears short words ("stop" → "out."). The cloud rescued those, so short phrases still go up. That's also why an **on-device keyword spotter** is the real safety net.
-- Limitations: the device tier isn't built yet (microphone damaged while soldering), the thresholds are hand-tuned, and a trick runs to completion before a stop.
+- Limitations: the device tier isn't built yet (microphone damaged while soldering), and the thresholds are hand-tuned.
+- A bug found and fixed in testing: "stop" during a dance used to wait for the dance to finish. The robot now keeps listening while it moves, so stop interrupts anything.
 
 ### I. What's next (0:56–1:00)
 1. **Device tier**: keyword spotting on the ESP32, once the new microphones arrive.
@@ -385,7 +386,7 @@ Finish: **[ADAPTIVE → "celebrate"]**, then Q&A.
 - **Where's the device tier?** Designed but not built. The microphone was damaged during soldering and replacements arrive after this evaluation. Everything shown is edge and cloud, and I've labelled it that way.
 - **How did you choose the thresholds (0.55 confidence, 0.6 no-speech)?** Hand-tuned on my own recordings. Learning them is scheduler v2 (a contextual bandit over the decision logs).
 - **What if Whisper mishears "stop"?** Rule one fires on several stop words (stop, halt, wait, freeze, enough) at any confidence. If Whisper misses all of them, nothing happens, which is why the on-device keyword tier is the real long-term safety net.
-- **Can it stop in the middle of a dance?** Not yet. A sequence runs to completion before the next command. Making sequences interruptible is on the roadmap.
+- **Can it stop in the middle of a dance?** Yes. The robot keeps listening while it moves, so "stop" freezes it instantly and a new command replaces the routine. (Testing found this bug: stop used to wait for the dance to end.)
 - **How is this different from existing work?** DDNN does device/edge/cloud early exit for images. ASTA routes the LLM step between a Jetson and the cloud based on CPU load, temperature and network latency, i.e. on *device health*; I route on *the command itself* (did the edge understand it, is it negated, is it a safety word). Willow makes the user choose local or cloud. This combines automatic three-tier selection, a microcontroller tier and a safety guarantee.
 - **How do you know the cloud's answer is safe?** Every model output is filtered against the 8 allowed actions, and "stop" overrides everything else.
 
