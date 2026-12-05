@@ -79,6 +79,26 @@ EDGE_REPLIES = {
 }
 
 
+def is_stop(text: str) -> bool:
+    return bool(STOP_RE.search(normalise(text)))
+
+
+def split_wake(text: str, names) -> tuple:
+    """Hands-free mode: was the robot addressed by name, at the start ("hey robo, look left")
+    or at the end ("look left, robo")? Returns (addressed, rest of the command)."""
+    t = normalise(text)
+    alt = "|".join(re.escape(normalise(n)) for n in names if normalise(n))
+    if not alt:
+        return True, t
+    m = re.match(rf"^(?:(?:hey|hi|ok|okay)\s+)?(?:{alt})\b\s*(.*)$", t)
+    if m:
+        return True, m.group(1).strip()
+    m = re.match(rf"^(.*?)\s*\b(?:{alt})$", t)
+    if m:
+        return True, m.group(1).strip()
+    return False, t
+
+
 def edge_reply(actions) -> str:
     """Short OLED text for actions run at the edge."""
     return TRICK_REPLIES.get(tuple(actions)) or EDGE_REPLIES.get(actions[0], "OK")

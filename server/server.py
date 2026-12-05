@@ -42,7 +42,7 @@ from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 
 from client_common import wav_bytes
-from scheduler import ALLOWED_ACTIONS, clean, decide_after_edge
+from scheduler import ALLOWED_ACTIONS, clean, decide_after_edge, is_stop, split_wake
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 FALLBACK = os.environ.get("GEMINI_FALLBACK", "gemini-2.5-flash,gemini-3.5-flash-lite")
@@ -230,12 +230,35 @@ def health():
 
 
 # ------------------------------------------------------------- the pipeline
-async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None):
-    """Shared by /infer (audio) and /infer_text. Returns the response dict."""
+async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None, wake=None, armed=False):
+    """Shared by /infer (audio) and /infer_text. Returns the response dict.
+
+    wake:  robot names for hands-free mode. Then only commands addressed by name are run
+           (rule R0), except "stop", which never needs the name. armed=True means the name
+           was just said on its own, so this utterance is the command.
+    """
     t_start = time.perf_counter()
     out = {"mode": mode, "tier": "", "rule": "", "edge_ms": 0, "cloud_ms": 0, "cloud_model": "",
            "confidence": "", "no_speech": "", "edge_transcript": "", "error": ""}
-    result = {"transcript": text or "", "actions": [], "reply": ""}
+
+    def done(result):
+        out["server_ms"] = round((time.perf_counter() - t_start) * 1000)
+        return {**result, **out}
+
+    async def transcribe():
+        """Edge tier: (transcript, confidence, no_speech_prob), or None if unavailable."""
+        t0 = time.perf_counter()
+        try:
+            heard = (text, 1.0, 0.0) if text is not None else \
+                await asyncio.to_thread(edge_transcribe, pcm, sample_rate)
+        except Exception as e:
+            heard = None
+            out["error"] = f"edge: {type(e).__name__}: {e}"[:200]
+        out["edge_ms"] = round((time.perf_counter() - t0) * 1000)
+        if heard:
+            out["edge_transcript"], out["confidence"], out["no_speech"] = \
+                heard[0], round(heard[1], 3), round(heard[2], 3)
+        return heard
 
     async def call_cloud():
         t0 = time.perf_counter()
@@ -249,52 +272,58 @@ async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None
         finally:
             out["cloud_ms"] = round((time.perf_counter() - t0) * 1000)
 
+    # ---- R0 (hands-free mode only): was the robot addressed by name?
+    heard = None
+    if wake and not armed:
+        heard = await transcribe()
+        if heard is None:
+            out.update(tier="edge-reject", rule="R0-edge-unavailable")
+            return done({"transcript": "", "actions": [], "reply": "Can't listen: edge is down"})
+        addressed, rest = split_wake(heard[0], wake)
+        if not addressed and not is_stop(heard[0]):          # stop never needs the name
+            out.update(tier="edge-reject", rule="R0-not-addressed")
+            return done({"transcript": heard[0], "actions": [], "reply": ""})
+        if addressed and not rest:                           # just the name: wait for the command
+            out.update(tier="edge", rule="R0-wake-only")
+            return done({"transcript": heard[0], "actions": [], "reply": "Yes?"})
+        if addressed:
+            heard = (rest, heard[1], heard[2])
+            if text is not None:
+                text = rest
+
     if mode == "cloud":
         out["tier"], out["rule"] = "cloud", "cloud-only"
         r, err = await call_cloud()
         if r is None:
-            result["reply"], out["error"] = "Cloud error", err
-        else:
-            result = r
+            out["error"] = err
+            return done({"transcript": text or "", "actions": [], "reply": "Cloud error"})
+        return done(r)
+
+    # ---- edge tier first
+    if heard is None:
+        heard = await transcribe()
+    if heard is None:
+        # edge tier missing (faster-whisper not installed): degrade to cloud
+        tr = ""
+        decision = {"route": "cloud", "actions": [], "rule": "edge-unavailable", "reply": ""}
     else:
-        # ---- edge tier first
-        t0 = time.perf_counter()
-        try:
-            if text is not None:
-                tr, conf, nsp = text, 1.0, 0.0
-            else:
-                tr, conf, nsp = await asyncio.to_thread(edge_transcribe, pcm, sample_rate)
-            edge_ok = True
-        except Exception as e:
-            tr, conf, nsp, edge_ok = "", 0.0, 1.0, False
-            out["error"] = f"edge: {type(e).__name__}: {e}"[:200]
-        out["edge_ms"] = round((time.perf_counter() - t0) * 1000)
-        out["confidence"], out["no_speech"], out["edge_transcript"] = round(conf, 3), round(nsp, 3), tr
+        tr, conf, nsp = heard
+        net = await asyncio.to_thread(network_up) if mode == "adaptive" else False
+        decision = decide_after_edge(tr, conf, nsp, mode, net)
+    out["rule"] = decision["rule"]
 
-        if not edge_ok:
-            # edge tier missing (faster-whisper not installed): degrade to cloud
-            decision = {"route": "cloud", "actions": [], "rule": "edge-unavailable", "reply": ""}
-        else:
-            net = await asyncio.to_thread(network_up) if mode == "adaptive" else False
-            decision = decide_after_edge(tr, conf, nsp, mode, net)
-        out["rule"] = decision["rule"]
+    if decision["route"] != "cloud":
+        out["tier"] = "edge" if decision["route"] == "edge" else "edge-reject"
+        return done({"transcript": tr, "actions": decision["actions"], "reply": decision["reply"]})
 
-        if decision["route"] == "cloud":
-            out["tier"] = "cloud"
-            r, err = await call_cloud()
-            if r is None:
-                # cloud failed or timed out - never guess, do nothing
-                out["tier"], out["rule"] = "edge", decision["rule"] + "+cloud-failed"
-                result = {"transcript": tr, "actions": [], "reply": "Cloud failed: say it simply"}
-                out["error"] = (out["error"] + " | " if out["error"] else "") + err
-            else:
-                result = r
-        else:
-            out["tier"] = "edge" if decision["route"] == "edge" else "edge-reject"
-            result = {"transcript": tr, "actions": decision["actions"], "reply": decision["reply"]}
-
-    out["server_ms"] = round((time.perf_counter() - t_start) * 1000)
-    return {**result, **out}
+    out["tier"] = "cloud"
+    r, err = await call_cloud()
+    if r is None:
+        # cloud failed or timed out - never guess, do nothing
+        out["tier"], out["rule"] = "edge", decision["rule"] + "+cloud-failed"
+        out["error"] = (out["error"] + " | " if out["error"] else "") + err
+        return done({"transcript": tr, "actions": [], "reply": "Cloud failed: say it simply"})
+    return done(r)
 
 
 def finish(resp: dict, source: str, audio_file: str = "") -> dict:
@@ -307,22 +336,33 @@ def finish(resp: dict, source: str, audio_file: str = "") -> dict:
     return resp
 
 
+def wake_args(x_wake, x_wake_armed) -> dict:
+    """Headers X-Wake: "robo,robot" (hands-free mode) and X-Wake-Armed: "1"."""
+    names = [n.strip() for n in (x_wake or "").split(",") if n.strip()]
+    return {"wake": names or None, "armed": x_wake_armed == "1"}
+
+
 @app.post("/infer")
-async def infer(request: Request, x_sample_rate: int = Header(16000), x_mode: str = Header(None)):
+async def infer(request: Request, x_sample_rate: int = Header(16000), x_mode: str = Header(None),
+                x_wake: str = Header(None), x_wake_armed: str = Header(None)):
     pcm = await request.body()
     if len(pcm) < 1000:
         return JSONResponse({"error": "audio too short"}, status_code=400)
     wav = wav_bytes(pcm, x_sample_rate)
-    AUDIO_DIR.mkdir(exist_ok=True)
-    name = f"{datetime.now():%Y%m%d_%H%M%S_%f}.wav"
-    (AUDIO_DIR / name).write_bytes(wav)
-    resp = await run_pipeline(pick_mode(x_mode), pcm=pcm, sample_rate=x_sample_rate, wav=wav)
+    resp = await run_pipeline(pick_mode(x_mode), pcm=pcm, sample_rate=x_sample_rate, wav=wav,
+                              **wake_args(x_wake, x_wake_armed))
+    name = ""
+    if resp["rule"] != "R0-not-addressed":     # don't keep recordings of talk that wasn't a command
+        AUDIO_DIR.mkdir(exist_ok=True)
+        name = f"{datetime.now():%Y%m%d_%H%M%S_%f}.wav"
+        (AUDIO_DIR / name).write_bytes(wav)
     return finish(resp, f"heard {resp['transcript']!r}", name)
 
 
 @app.post("/infer_text")
-async def infer_text(request: Request, x_mode: str = Header(None)):
+async def infer_text(request: Request, x_mode: str = Header(None),
+                     x_wake: str = Header(None), x_wake_armed: str = Header(None)):
     """Typed command (Serial Monitor text mode or laptop_mic --type) - same scheduler, no audio."""
     text = (await request.body()).decode("utf-8", errors="ignore").strip()[:200]
-    resp = await run_pipeline(pick_mode(x_mode), text=text)
+    resp = await run_pipeline(pick_mode(x_mode), text=text, **wake_args(x_wake, x_wake_armed))
     return finish(resp, f"typed {text!r}")

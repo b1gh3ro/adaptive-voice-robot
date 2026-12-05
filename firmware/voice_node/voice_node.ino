@@ -411,6 +411,13 @@ void handleDo() {
   String tierInfo = web.arg("k");     // e.g. "edge 420ms" - which tier decided
   String reply = web.arg("r");        // e.g. "Hello there!" - what the robot "says"
   web.send(200, "text/plain", "ok");   // reply first so the laptop isn't kept waiting
+  if (web.arg("m") == "listen") {      // hands-free: name heard, waiting for the command
+    caption = reply.length() ? reply : "Yes?";
+    captionNext = "";                  // clear it when the listening window ends
+    captionSwapAt = millis() + 6000;
+    setFace(MOOD_SURPRISED, 6000);
+    return;
+  }
   Serial.println("Heard (laptop): \"" + transcript + "\"  " + tierInfo + "  -> " + actions + "  says: " + reply);
   sayThen(reply, tierInfo.length() ? tierInfo : transcript);
   if (actions.length() == 0) {

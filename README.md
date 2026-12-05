@@ -37,7 +37,8 @@ mic ──audio──▶ EDGE (laptop CPU): faster-whisper → transcript → ke
 
 | Rule | Condition | Decision |
 |---|---|---|
-| R1 Safety | "stop / halt / wait / freeze" anywhere | `stop` locally, immediately, even at low confidence |
+| R0 Addressed? | *Hands-free mode only:* the robot's name isn't said (and it isn't a stop word) | Ignore it: no action, no cloud call, audio not kept |
+| R1 Safety | "stop / halt / wait / freeze" anywhere (no name needed) | `stop` locally, immediately, even at low confidence |
 | R2 No speech | Empty transcript or high no-speech probability | Do nothing (blocks hallucinated commands) |
 | R3 Edge | Grammar covers every word, confidence ≥ 0.55, no negation | Act at the edge |
 | R4 Cloud | Unknown words, negation, or low confidence | Escalate to the cloud |
@@ -116,6 +117,7 @@ python laptop_mic.py --esp <esp32-ip>                 # adaptive (default)
 python laptop_mic.py --esp <esp32-ip> --mode edge     # always-edge baseline
 python laptop_mic.py --esp <esp32-ip> --mode cloud    # always-cloud baseline
 python laptop_mic.py --esp <esp32-ip> --type          # type commands instead of speaking
+python laptop_mic.py --esp <esp32-ip> --listen        # hands-free: "Robo, look left" (no key press)
 ```
 The full live-demo walkthrough, with a 10-minute talk script, is in [`DEMO.md`](DEMO.md).
 

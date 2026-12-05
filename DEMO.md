@@ -233,7 +233,8 @@ Each scenario is a short story: a situation, what you do, what the robot does, a
 | 8 | **"The cloud provider is overloaded"** (this really happened during testing) | Restart the server with a retired model as primary: `$env:GEMINI_MODEL="gemini-2.5-flash-lite"`, then "say goodbye" | Server log: first model 404 → **answered via `gemini-2.5-flash`** | Automatic fallback to a second model; the log records which one answered |
 | 9 | **"Same command, three systems"**: the latency comparison | Say "wave your hand" in CLOUD, EDGE and ADAPTIVE | ~2–10 s vs ~0.5–1 s vs ~0.5–1 s | Adaptive matches the edge's speed and the cloud's understanding |
 | 10 | **"Party mode"**: a fun closer | "dance for me", "celebrate", "spin your arm" | Routines, happy eyes | New behaviours are just grammar rows, with no firmware change |
-| 11 | **"Loud room"**: the mic can't cope | `python laptop_mic.py --esp $ESP --type`, then type the same commands | Same scheduler, no Whisper | The pipeline isn't tied to one input method (accessibility) |
+| 11 | **"Hands-free, by name"**: talk to it like a person, no key press | `python laptop_mic.py --esp $ESP --listen`. Say "**Robo, look left**"; then "look right" *without* the name (ignored); then "Robo" alone (wide eyes, *Yes?*) followed by "wave your hand"; then just "**stop**" | Acts only when addressed by name. Chatter is ignored without a cloud call, but **stop works without the name** | Natural interaction, with safety still first. Use it in a *quiet* room; keep the Enter-key windows as backup |
+| 12 | **"Loud room"**: the mic can't cope | `python laptop_mic.py --esp $ESP --type`, then type the same commands | Same scheduler, no Whisper | The pipeline isn't tied to one input method (accessibility) |
 
 ### What the face means (point at it while you demo)
 

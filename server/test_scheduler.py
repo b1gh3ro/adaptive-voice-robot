@@ -3,7 +3,7 @@ Unit tests for the scheduler rules (no models, no network, no hardware).
 Run:  python test_scheduler.py
 """
 
-from scheduler import decide_after_edge, parse
+from scheduler import decide_after_edge, is_stop, parse, split_wake
 
 PARSE_CASES = [
     ("look left", ["look_left"], True),
@@ -57,6 +57,25 @@ def main():
         ok = d["route"] == route and d["rule"].startswith(rule)
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {mode:8} net={net!s:5} {text!r:22} -> {d['route']:5} {d['rule']}")
+    names = ["robo", "robot"]
+    for text, want in [
+        ("Robo, look left.", (True, "look left")),
+        ("Hey robot, dance for me!", (True, "dance for me")),
+        ("look left, robo", (True, "look left")),
+        ("Robo.", (True, "")),                          # name only -> wait for the command
+        ("look left", (False, "look left")),            # not addressed -> ignore
+        ("the robot is cool though", (False, "the robot is cool though")),  # name mid-sentence
+        ("roboticist", (False, "roboticist")),          # not the whole word
+    ]:
+        got = split_wake(text, names)
+        ok = got == want
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  split_wake({text!r}) -> {got}")
+    for text, want in [("stop", True), ("wait, stop!", True), ("look left", False)]:
+        ok = is_stop(text) == want
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  is_stop({text!r}) -> {is_stop(text)}")
+
     for text, reply in [("dance for me", "Let's dance!"), ("look left", "Looking left.")]:
         got = decide_after_edge(text, 0.9, 0.05, "adaptive", True)["reply"]
         ok = got == reply
