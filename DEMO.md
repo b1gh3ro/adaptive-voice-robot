@@ -212,5 +212,39 @@ $host.UI.RawUI.WindowTitle = "ADAPTIVE (ours)";   python laptop_mic.py --esp $ES
 - **How did you choose the thresholds (0.55 confidence, 0.6 no-speech)?** Hand-tuned on my own recordings. Learning them is scheduler v2 (a contextual bandit over the decision logs).
 - **What if Whisper mishears "stop"?** Rule one fires on several stop words (stop, halt, wait, freeze, enough) at any confidence. If Whisper misses all of them, nothing happens, which is why the on-device keyword tier is the real long-term safety net.
 - **Can it stop in the middle of a dance?** Not yet. A sequence runs to completion before the next command. Making sequences interruptible is on the roadmap.
-- **How is this different from existing work?** DDNN does device/edge/cloud early exit for images. ASTA does edge/cloud routing for speech with two tiers. Willow makes the user choose local or cloud. This combines automatic three-tier selection, a microcontroller tier and a safety guarantee.
+- **How is this different from existing work?** DDNN does device/edge/cloud early exit for images. ASTA routes the LLM step between a Jetson and the cloud based on CPU load, temperature and network latency, i.e. on *device health*; I route on *the command itself* (did the edge understand it, is it negated, is it a safety word). Willow makes the user choose local or cloud. This combines automatic three-tier selection, a microcontroller tier and a safety guarantee.
 - **How do you know the cloud's answer is safe?** Every model output is filtered against the 8 allowed actions, and "stop" overrides everything else.
+
+---
+
+## 7. Showcase scenarios (real-life situations you can recreate)
+
+Each scenario is a short story: a situation, what you do, what the robot does, and the point it makes. Pick 3–4 for a short meeting, or use them all for a longer showcase.
+
+| # | Scenario | Recreate it | What happens | The point |
+|---|---|---|---|---|
+| 1 | **"Hands busy, quick command"**: you're at your desk and want the robot to look at something | ADAPTIVE: "look to the left", then "look straight ahead" | Edge, ~0.5–1 s; eyes follow the head | Everyday commands never leave the laptop |
+| 2 | **"Emergency stop"**: the robot's arm is up and you need it down *now* | ADAPTIVE: "raise your arm", then "wait, stop!" | Edge R1, stern eyes, arm down | Safety words are always local, any confidence |
+| 3 | **"A guest gives a command"**: someone who doesn't know the robot's vocabulary | Let your **guide or evaluator speak**: "can you greet everyone?" or "say goodbye" | Edge doesn't understand → cloud → wave | Natural language works; the edge knows its limits. *Letting them speak is the most convincing moment.* |
+| 4 | **"Don't do that"**: a negated command | EDGE window, then ADAPTIVE: "don't wave your hand" | Edge baseline **waves**; adaptive escalates and stays still | Keyword matching alone is unsafe |
+| 5 | **"Overheard conversation"**: people talking nearby, not to the robot | ADAPTIVE: say "what's for dinner today?" | No action, confused face | It doesn't act on talk that isn't a command |
+| 6 | **"Silence / noise"**: a false trigger | ADAPTIVE: press Enter and say nothing, or tap the desk | R2, no action | A cloud model once "heard" stop and nod in pure noise; R2 prevents that |
+| 7 | **"Internet goes down at home"** | Phone hotspot: mobile data **off**, wait ~10 s. Then "look to the right", "say goodbye", "stop" | Edge works; the cloud command → *Offline: say it simply*; stop works | Graceful degradation: the robot never guesses |
+| 8 | **"The cloud provider is overloaded"** (this really happened during testing) | Restart the server with a retired model as primary: `$env:GEMINI_MODEL="gemini-2.5-flash-lite"`, then "say goodbye" | Server log: first model 404 → **answered via `gemini-2.5-flash`** | Automatic fallback to a second model; the log records which one answered |
+| 9 | **"Same command, three systems"**: the latency comparison | Say "wave your hand" in CLOUD, EDGE and ADAPTIVE | ~2–10 s vs ~0.5–1 s vs ~0.5–1 s | Adaptive matches the edge's speed and the cloud's understanding |
+| 10 | **"Party mode"**: a fun closer | "dance for me", "celebrate", "spin your arm" | Routines, happy eyes | New behaviours are just grammar rows, with no firmware change |
+| 11 | **"Loud room"**: the mic can't cope | `python laptop_mic.py --esp $ESP --type`, then type the same commands | Same scheduler, no Whisper | The pipeline isn't tied to one input method (accessibility) |
+
+### What the face means (point at it while you demo)
+
+| Face | When |
+|---|---|
+| Blinking, glancing around | Idle and ready |
+| Eyes shifted left/right | Head turned that way |
+| Happy ^ ^ | Wave, nod, raise arm, tricks |
+| Stern slanted brows | **Stop** |
+| Wide eyes | Listening (BOOT voice mode) |
+| Eyes looking up | Thinking (waiting for the server) |
+| One eye squinting | Nothing to do: silence, offline, or the cloud failed |
+| Half-closed | Sleepy after a minute with no commands; any command wakes it |
+| Bottom line | Which tier answered and how long it took, e.g. `edge 523ms` (the IP address at boot) |

@@ -43,7 +43,7 @@ mic ──audio──▶ EDGE (laptop CPU): faster-whisper → transcript → ke
 | R4 Cloud | Unknown words, negation, or low confidence | Escalate to the cloud |
 | R5 Offline | Network down and R3 doesn't apply | Do nothing and say so. Never guess. |
 
-**How this differs from related work:** DDNN (ICDCS 2017) does device/edge/cloud early exit for image classification. ASTA (arXiv 2512.12769) routes speech between **two** tiers. Willow leaves the local/cloud choice to the user. This project combines **automatic three-tier selection**, a **microcontroller tier** and a **safety guarantee** in the scheduling policy.
+**How this differs from related work:** DDNN (ICDCS 2017) does device/edge/cloud early exit for image classification. ASTA (arXiv 2512.12769) keeps speech recognition on a Jetson and routes only the LLM step between edge and cloud, based on **device health** (CPU load, temperature, network latency). Willow leaves the local/cloud choice to the user. This project routes on **the command itself** (grammar coverage, ASR confidence, negation, urgency) and combines **automatic three-tier selection**, a **microcontroller tier** and a **safety guarantee** in the scheduling policy.
 
 ## Results so far
 
@@ -341,7 +341,7 @@ Every student gets this afternoon at some point. Mine went like this.
 Kind of, which was both reassuring and annoying to find out.
 
 - **DDNN** (Harvard, ICDCS 2017) splits a neural network across device, edge and cloud, and exits early when it's confident. Very close in spirit, but it's about image classification, not voice-controlled robots.
-- **ASTA** (2025, arXiv 2512.12769) routes speech between edge and cloud adaptively, with **two** tiers.
+- **ASTA** (2025, arXiv 2512.12769) controls IoT devices by voice from a Jetson board. Speech recognition always runs locally; only the LLM step is routed between edge and cloud, and the decision is based on **device health** (CPU load, temperature, network latency), not on what was said. **Two** paths, no microcontroller, no safety rule.
 - **Willow**, an open-source ESP32 voice assistant, lets *you* pick local or cloud mode. **Manually.**
 
 So the pieces exist. What I couldn't find was this combination: **automatic** choice across **three** tiers, **including a microcontroller**, with a **safety guarantee** in the scheduler. That's my gap, and now I can say so with references instead of vibes.
