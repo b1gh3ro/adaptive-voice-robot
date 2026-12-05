@@ -31,7 +31,8 @@ ALLOWED_ACTIONS = [
     "raise_arm", "lower_arm", "wave", "nod",
 ]
 
-STOP_RE = re.compile(r"\b(stop|stopp?ed|halt|freeze|wait|enough|emergency)\b")
+# Includes Hindi "ruko"/"ruk jao" and Telugu "aagu"/"aapu" (typed text, or when Whisper catches them)
+STOP_RE = re.compile(r"\b(stop|stopp?ed|halt|freeze|wait|enough|emergency|ruko|ruk\s?jao|aagu|aapu)\b")
 NEGATION_RE = re.compile(r"\b(don'?t|do not|dont|never|not|no)\b")
 
 # R4 gate: words that suggest a phrase is meant as a robot command. Without one of
@@ -57,18 +58,19 @@ GRAMMAR = [
 # Tricks: named sequences of the basic moves above. The ESP32 runs an action list in
 # order, so a new trick needs no firmware change - just a row here.
 TRICKS = [
-    # (pattern, actions, OLED reply)
-    (r"\b(?:do\s+(?:a\s+)?)?danc(?:e|ing)\b",
+    # (name, pattern, actions, OLED reply). The names are also given to the cloud model.
+    ("dance", r"\b(?:do\s+(?:a\s+)?)?danc(?:e|ing)\b",
      ["look_left", "wave", "look_right", "wave", "nod", "center"], "Let's dance!"),
-    (r"\bshake\s+(?:your\s+|the\s+)?head\b",
+    ("shake head (no)", r"\bshake\s+(?:your\s+|the\s+)?head\b",
      ["look_left", "look_right", "look_left", "look_right", "center"], "Nope!"),
-    (r"\bcelebrat(?:e|ion)\b|\bparty\b",
+    ("celebrate", r"\bcelebrat(?:e|ion)\b|\bparty\b",
      ["raise_arm", "nod", "wave", "lower_arm"], "Woohoo!"),
-    (r"\bwindmill\b|\bhelicopter\b|\b(?:spin|swing|flap)\s+(?:your\s+|the\s+)?(?:arm|hand)s?\b",
+    ("windmill (spin arm)",
+     r"\bwindmill\b|\bhelicopter\b|\b(?:spin|swing|flap)\s+(?:your\s+|the\s+)?(?:arm|hand)s?\b",
      ["raise_arm", "lower_arm"] * 3, "Wheee!"),
 ]
-TRICK_REPLIES = {tuple(actions): reply for _, actions, reply in TRICKS}
-GRAMMAR = [(re.compile(p), a) for p, a in GRAMMAR + [(p, a) for p, a, _ in TRICKS]]
+TRICK_REPLIES = {tuple(actions): reply for _, _, actions, reply in TRICKS}
+GRAMMAR = [(re.compile(p), a) for p, a in GRAMMAR + [(p, a) for _, p, a, _ in TRICKS]]
 
 # Words that may appear around a command without changing its meaning.
 # Any OTHER leftover word means "the edge does not fully understand this".

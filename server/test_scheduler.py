@@ -83,7 +83,7 @@ def main():
         ok = got == want
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  split_wake({text!r}) -> {got}")
-    for text, want in [("stop", True), ("wait, stop!", True), ("look left", False)]:
+    for text, want in [("stop", True), ("wait, stop!", True), ("ruko!", True), ("ruk jao", True), ("look left", False)]:
         ok = is_stop(text) == want
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  is_stop({text!r}) -> {is_stop(text)}")
