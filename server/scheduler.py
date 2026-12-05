@@ -18,7 +18,9 @@ Rules, in priority order (adaptive mode)
     R3 EDGE        every word is understood by the grammar AND confidence is high
                    -> run the parsed actions at the edge.
     R4 CLOUD       anything else (unknown words, negation, low confidence)
-                   -> send to the cloud, if the network is up.
+                   -> send to the cloud, if the network is up - but the cloud is
+                   "expensive": only if the words look like a robot command, or the
+                   robot was addressed by name. Chatter ("happy monday") is dropped.
     R5 OFFLINE     network down -> do nothing and say so (never guess).
 """
 
@@ -31,6 +33,14 @@ ALLOWED_ACTIONS = [
 
 STOP_RE = re.compile(r"\b(stop|stopp?ed|halt|freeze|wait|enough|emergency)\b")
 NEGATION_RE = re.compile(r"\b(don'?t|do not|dont|never|not|no)\b")
+
+# R4 gate: words that suggest a phrase is meant as a robot command. Without one of
+# these (and without being addressed by name), a phrase the edge can't parse is
+# treated as background talk and never sent to the cloud.
+COMMAND_HINT_RE = re.compile(
+    r"\b(look\w*|turn\w*|face|wav\w*|nod\w*|raise|lift|lower|drop|put|say|greet\w*|show|"
+    r"danc\w*|shake|spin|swing|flap|celebrat\w*|party|move|point\w*|act|bow|"
+    r"left|right|arms?|hands?|head|hello|hi|bye|goodbye|yes|please|robot|robo)\b")
 
 # (pattern, actions). Order does not matter: matches are sorted by position.
 GRAMMAR = [
@@ -70,6 +80,7 @@ FILLER = {
 }
 
 CONF_MIN = 0.55          # edge confidence needed to act without the cloud
+CHATTER_MIN_WORDS = 3    # R4 gate: phrases this long with no command words are not sent up
 NO_SPEECH_MAX = 0.6      # Whisper no_speech_prob above this = treat as noise
 
 EDGE_REPLIES = {
@@ -141,7 +152,7 @@ def parse(text: str):
     return actions[:8], (len(actions) > 0 and not extra)
 
 
-def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up):
+def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up, addressed=False):
     """Decision after the edge tier has transcribed the audio.
 
     Returns a dict:
@@ -149,6 +160,8 @@ def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up):
         actions : actions to run if route == "edge"
         rule    : which rule fired (for logs and slides)
         reply   : short text for the OLED
+    addressed: the robot was called by name (hands-free mode), so the phrase is clearly
+               meant for it even without command words.
     """
     t = normalise(transcript)
     actions, understood = parse(t)
@@ -172,6 +185,15 @@ def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up):
     if understood and confidence >= CONF_MIN and not NEGATION_RE.search(t):
         return {"route": "edge", "actions": actions, "rule": "R3-edge-confident",
                 "reply": edge_reply(actions)}
+
+    # R4 gate. Short phrases still go up: they are often misheard commands that the cloud
+    # rescues from the audio ("Dope." was "stop"). Longer sentences with no command words
+    # are background talk - and in testing the cloud invented actions for them
+    # ("Happy Monday!" -> raise_arm), so skipping them saves quota AND false actions.
+    if (not addressed and not actions and len(t.split()) >= CHATTER_MIN_WORDS
+            and not COMMAND_HINT_RE.search(t)):
+        return {"route": "none", "actions": [], "rule": "R4-skip-not-a-command",
+                "reply": "Not a robot command"}
 
     if network_up:
         why = ("negation" if NEGATION_RE.search(t)

@@ -35,11 +35,17 @@ DECIDE_CASES = [
     ("look left", 0.3, 0.8, "adaptive", True, "none", "R2"),     # probably noise
     ("look left", 0.9, 0.05, "adaptive", True, "edge", "R3"),
     ("look left", 0.3, 0.05, "adaptive", True, "cloud", "R4-cloud-low"),
-    ("do a backflip", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-unknown"),
+    ("say goodbye", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-unknown"),
+    ("show me that you agree", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-unknown"),
+    ("what is on your left side", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-unknown"),
+    ("Happy Monday everyone!", 0.5, 0.05, "adaptive", True, "none", "R4-skip"),  # chatter: no cloud call
+    ("Dope.", 0.5, 0.05, "adaptive", True, "cloud", "R4-cloud-unknown"),     # short: maybe a misheard "stop"
+    ("what's for dinner today", 0.9, 0.05, "adaptive", True, "none", "R4-skip"),
+    ("I need a little bit more.", 0.35, 0.05, "adaptive", True, "none", "R4-skip"),
     ("dance for me", 0.9, 0.05, "adaptive", True, "edge", "R3"),   # trick runs at the edge
     ("don't wave", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-negation"),
     ("don't dance", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-negation"),
-    ("do a backflip", 0.9, 0.05, "adaptive", False, "none", "R5"),  # offline: never guess
+    ("say goodbye", 0.9, 0.05, "adaptive", False, "none", "R5"),    # offline: never guess
     ("look left", 0.9, 0.05, "adaptive", False, "edge", "R3"),     # offline still works
     ("don't wave", 0.9, 0.05, "edge", False, "edge", "edge-only"), # baseline acts naively
 ]
@@ -52,6 +58,12 @@ def main():
         ok = got == (acts, understood)
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  parse({text!r}) -> {got}")
+    # addressed by name ("Robo, tell me a joke"): clearly meant for the robot, so it may use the cloud
+    for text, addressed, route in [("tell me a joke", True, "cloud"), ("tell me a joke", False, "none")]:
+        d = decide_after_edge(text, 0.9, 0.05, "adaptive", True, addressed=addressed)
+        ok = d["route"] == route
+        fails += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  addressed={addressed!s:5} {text!r} -> {d['route']} {d['rule']}")
     for text, conf, nsp, mode, net, route, rule in DECIDE_CASES:
         d = decide_after_edge(text, conf, nsp, mode, net)
         ok = d["route"] == route and d["rule"].startswith(rule)

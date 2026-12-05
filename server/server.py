@@ -274,6 +274,7 @@ async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None
 
     # ---- R0 (hands-free mode only): was the robot addressed by name?
     heard = None
+    addressed = bool(wake) and armed          # name said just before: this phrase is the command
     if wake and not armed:
         heard = await transcribe()
         if heard is None:
@@ -290,6 +291,7 @@ async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None
             heard = (rest, heard[1], heard[2])
             if text is not None:
                 text = rest
+        # (if not addressed, it was a stop word, which R1 handles below)
 
     if mode == "cloud":
         out["tier"], out["rule"] = "cloud", "cloud-only"
@@ -309,7 +311,7 @@ async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None
     else:
         tr, conf, nsp = heard
         net = await asyncio.to_thread(network_up) if mode == "adaptive" else False
-        decision = decide_after_edge(tr, conf, nsp, mode, net)
+        decision = decide_after_edge(tr, conf, nsp, mode, net, addressed=addressed)
     out["rule"] = decision["rule"]
 
     if decision["route"] != "cloud":
