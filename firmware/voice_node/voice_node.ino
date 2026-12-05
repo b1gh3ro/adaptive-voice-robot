@@ -67,7 +67,84 @@ int16_t* audioBuffer = nullptr;
 bool micOk = false;   // set by setupMic(); voice mode is skipped if the mic failed
 WebServer web(80);   // lets the laptop send actions directly (laptop-mic mode)
 
-// ---------- OLED helper ----------
+// ---------- Animated face (OLED) ----------
+// Two rounded eyes + a one-line caption (tier and latency, or status).
+// Moods are plain ints (not an enum) so Arduino's auto-generated prototypes compile.
+const uint8_t MOOD_NORMAL = 0, MOOD_HAPPY = 1, MOOD_STERN = 2, MOOD_THINK = 3,
+              MOOD_SLEEPY = 4, MOOD_SURPRISED = 5, MOOD_CONFUSED = 6;
+uint8_t mood = MOOD_NORMAL;
+int8_t lookX = 0;                 // +1 = robot's left (viewer's right), -1 = robot's right
+int8_t glanceX = 0;               // short idle glances
+String caption = "";
+unsigned long moodUntil = 0;      // a temporary mood ends at this time (0 = keep)
+unsigned long textUntil = 0;      // a text screen from show() stays up until this time
+unsigned long nextBlink = 3000, blinkEnd = 0, nextGlance = 7000, glanceEnd = 0;
+unsigned long lastActivity = 0;
+bool blinking = false;
+
+void drawEye(int cx, int cy, int w, int h, uint8_t m, bool leftEye) {
+  int x = cx - w / 2, y = cy - h / 2;
+  int r = (w < h ? w : h) / 3;
+  display.fillRoundRect(x, y, w, h, r, SSD1306_WHITE);
+  if (m == MOOD_HAPPY) {          // cut the bottom away: ^ ^
+    display.fillRoundRect(x - 2, y + h / 2, w + 4, h, r, SSD1306_BLACK);
+  } else if (m == MOOD_STERN) {   // slanted brows
+    if (leftEye) display.fillTriangle(x, y - 1, x + w, y - 1, x + w, y + h / 2, SSD1306_BLACK);
+    else         display.fillTriangle(x, y - 1, x + w, y - 1, x, y + h / 2, SSD1306_BLACK);
+  }
+}
+
+void drawFace(bool closed) {
+  display.clearDisplay();
+  int dx = (lookX + glanceX) * 14, dy = 0, w = 30, h = 34;
+  if (mood == MOOD_THINK)     { dx = 10; dy = -8; h = 24; }
+  if (mood == MOOD_SLEEPY)    { h = 8; dy = 6; }
+  if (mood == MOOD_SURPRISED) { w = 34; h = 40; }
+  int cy = 26 + dy;
+  if (closed && mood != MOOD_SLEEPY) {
+    display.fillRect(40 + dx - w / 2, cy - 2, w, 4, SSD1306_WHITE);
+    display.fillRect(88 + dx - w / 2, cy - 2, w, 4, SSD1306_WHITE);
+  } else {
+    drawEye(40 + dx, cy, w, h, mood, true);
+    if (mood == MOOD_CONFUSED) drawEye(88 + dx, cy + h / 4, w, h / 2, MOOD_NORMAL, false);  // one squint
+    else                       drawEye(88 + dx, cy, w, h, mood, false);
+  }
+  int len = caption.length() > 21 ? 21 : caption.length();
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor((128 - len * 6) / 2, 56);
+  display.print(caption.substring(0, len));
+  display.display();
+}
+
+// Change the expression now. holdMs > 0: go back to normal after that long.
+void setFace(uint8_t m, unsigned long holdMs = 0) {
+  mood = m;
+  moodUntil = holdMs ? millis() + holdMs : 0;
+  textUntil = 0;
+  lastActivity = millis();
+  drawFace(false);
+}
+
+// Called from loop(): blinking, idle glances, mood timeouts, falling asleep.
+void faceTick() {
+  unsigned long now = millis();
+  if (textUntil && now < textUntil) return;      // a text screen is showing
+  bool redraw = false;
+  if (textUntil) { textUntil = 0; redraw = true; }
+  if (moodUntil && now >= moodUntil) { mood = MOOD_NORMAL; moodUntil = 0; redraw = true; }
+  if (mood == MOOD_NORMAL && now - lastActivity > 60000) { mood = MOOD_SLEEPY; redraw = true; }
+  if (!blinking && now >= nextBlink) { blinking = true; blinkEnd = now + 130; drawFace(true); return; }
+  if (blinking && now >= blinkEnd) { blinking = false; nextBlink = now + random(2500, 6000); redraw = true; }
+  if (mood == MOOD_NORMAL && lookX == 0 && glanceX == 0 && now >= nextGlance) {
+    glanceX = random(0, 2) ? 1 : -1; glanceEnd = now + 700; redraw = true;
+  }
+  if (glanceX != 0 && now >= glanceEnd) { glanceX = 0; nextGlance = now + random(5000, 11000); redraw = true; }
+  if (redraw) drawFace(false);
+}
+
+// ---------- OLED text screens (status and errors) ----------
+// Stays up for 3 s, then the face comes back. Set textUntil = 0xFFFFFFFF to keep it.
 void show(const String& line1, const String& line2 = "", const String& line3 = "") {
   display.clearDisplay();
   display.setTextSize(1);
@@ -79,6 +156,7 @@ void show(const String& line1, const String& line2 = "", const String& line3 = "
   display.println();
   display.println(line3);
   display.display();
+  textUntil = millis() + 3000;
   Serial.println("[OLED] " + line1 + " | " + line2 + " | " + line3);
 }
 
@@ -192,23 +270,31 @@ int32_t recordAudio() {
 void doAction(const String& action) {
   Serial.println("Action: " + action);
   if (action == "stop" || action == "center") {
+    lookX = 0;
+    if (action == "stop") setFace(MOOD_STERN, 2500); else setFace(MOOD_NORMAL);
     panServo.write(90);
     armServo.write(ARM_REST);
   } else if (action == "look_left") {
+    lookX = 1; setFace(MOOD_NORMAL);      // eyes follow the head
     panServo.write(150);
   } else if (action == "look_right") {
+    lookX = -1; setFace(MOOD_NORMAL);
     panServo.write(30);
   } else if (action == "raise_arm") {
+    setFace(MOOD_HAPPY, 2000);
     armServo.write(ARM_UP);
   } else if (action == "lower_arm") {
+    setFace(MOOD_NORMAL);
     armServo.write(ARM_REST);
   } else if (action == "wave") {
+    setFace(MOOD_HAPPY, 2500);
     for (int i = 0; i < 3; i++) {
       armServo.write(ARM_UP); delay(300);
       armServo.write(100); delay(300);
     }
     armServo.write(ARM_REST);
   } else if (action == "nod") {
+    setFace(MOOD_HAPPY, 2000);
     for (int i = 0; i < 2; i++) {
       panServo.write(70); delay(250);
       panServo.write(110); delay(250);
@@ -230,7 +316,8 @@ void sendToServer(const String& mode, const String& text = "") {
     return;
   }
 
-  show("Thinking...", mode == "audio" ? "Sending audio to server" : "\"" + text + "\"");
+  caption = "Thinking...";
+  setFace(MOOD_THINK);
   unsigned long t0 = millis();
 
   HTTPClient http;
@@ -268,16 +355,18 @@ void sendToServer(const String& mode, const String& text = "") {
   String reply = doc["reply"] | "";
   String tier = doc["tier"] | "cloud";   // which tier the scheduler picked
   String tierInfo = tier + " " + String(roundTrip) + " ms";
-  show("Heard:", "\"" + transcript + "\"", tierInfo);
+  Serial.println("Heard: \"" + transcript + "\"  reply: " + reply);
+  caption = tierInfo;
 
-  for (JsonVariant a : doc["actions"].as<JsonArray>()) {
+  JsonArray list = doc["actions"].as<JsonArray>();
+  if (list.size() == 0) {
+    setFace(MOOD_CONFUSED, 2500);  // nothing to do: silence, offline, cloud failed
+    return;
+  }
+  for (JsonVariant a : list) {
     String action = a.as<String>();
     doAction(action);
     if (action == "stop") break;   // stop ends the sequence immediately
-  }
-
-  if (reply.length() > 0) {
-    show("Done", reply, tierInfo);
   }
 }
 
@@ -288,9 +377,13 @@ void handleDo() {
   String actions = web.arg("a");
   String transcript = web.arg("t");
   String tierInfo = web.arg("k");     // e.g. "edge 420ms" - which tier decided
-  show("Heard (laptop):", "\"" + transcript + "\"",
-       tierInfo.length() ? tierInfo : actions);
   web.send(200, "text/plain", "ok");   // reply first so the laptop isn't kept waiting
+  Serial.println("Heard (laptop): \"" + transcript + "\"  " + tierInfo + "  -> " + actions);
+  caption = tierInfo.length() ? tierInfo : transcript;
+  if (actions.length() == 0) {
+    setFace(MOOD_CONFUSED, 2500);      // nothing to do: silence, offline, cloud failed
+    return;
+  }
 
   int start = 0;
   while (start < (int)actions.length()) {
@@ -340,14 +433,19 @@ void setup() {
   if (WiFi.status() == WL_CONNECTED) {
     web.on("/do", handleDo);
     web.begin();
-    show("Ready!", "Press BOOT and speak", "IP: " + WiFi.localIP().toString());
+    Serial.println("Ready! IP: " + WiFi.localIP().toString());
+    caption = "IP " + WiFi.localIP().toString();   // stays until the first command
+    randomSeed(micros());
+    setFace(MOOD_HAPPY, 1500);                       // hello!
   } else {
     show("Wi-Fi failed", "Check SSID/password");
+    textUntil = 0xFFFFFFFF;                          // keep this on screen
   }
 }
 
 void loop() {
   web.handleClient();   // LAPTOP-MIC MODE: actions sent from laptop_mic.py
+  faceTick();           // blink, glance, mood timeouts
 
   // TEXT MODE (no mic needed): type a command in Serial Monitor and press Enter
   if (Serial.available()) {
@@ -356,13 +454,13 @@ void loop() {
     if (typed.length() > 0) {
       Serial.println("You typed: " + typed);
       sendToServer("text", typed);
-      show("Ready!", "Type a command or press BOOT");
     }
   }
 
   // VOICE MODE: press BOOT and speak
   if (micOk && buttonPressed()) {
-    show("Listening...", "Speak now (2 s)");
+    caption = "Listening...";
+    setFace(MOOD_SURPRISED);
     int32_t peak = recordAudio();
     if (peak < MIC_SILENT_PEAK) {
       // Don't waste a cloud call on silence/wiring faults
@@ -374,7 +472,6 @@ void loop() {
     // wait for button release so one press = one command
     while (digitalRead(BUTTON_PIN) == LOW) delay(10);
     delay(200);
-    show("Ready!", "Press BOOT and speak");
   }
   delay(10);
 }
