@@ -399,6 +399,31 @@ void handleDo() {
   }
 }
 
+// ---------- Wi-Fi (keeps retrying, so the hotspot can be switched on after the robot) ----------
+bool wifiUp = false, webStarted = false;
+unsigned long nextWifiTry = 0;
+
+void checkWifi() {
+  bool connected = WiFi.status() == WL_CONNECTED;
+  if (connected && !wifiUp) {                      // just connected (or reconnected)
+    if (!webStarted) { web.on("/do", handleDo); web.begin(); webStarted = true; }
+    Serial.println("Ready! IP: " + WiFi.localIP().toString());
+    caption = "IP " + WiFi.localIP().toString();   // stays until the first command
+    setFace(MOOD_HAPPY, 1500);                     // hello!
+  }
+  if (!connected && wifiUp) {                      // lost it
+    caption = "Wi-Fi lost, retrying";
+    setFace(MOOD_CONFUSED);
+  }
+  if (!connected && millis() >= nextWifiTry) {     // try again every 10 s
+    Serial.println("Connecting to Wi-Fi: " + String(WIFI_SSID));
+    WiFi.disconnect();
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    nextWifiTry = millis() + 10000;
+  }
+  wifiUp = connected;
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
@@ -430,20 +455,17 @@ void setup() {
   while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) {
     delay(300);
   }
-  if (WiFi.status() == WL_CONNECTED) {
-    web.on("/do", handleDo);
-    web.begin();
-    Serial.println("Ready! IP: " + WiFi.localIP().toString());
-    caption = "IP " + WiFi.localIP().toString();   // stays until the first command
-    randomSeed(micros());
-    setFace(MOOD_HAPPY, 1500);                       // hello!
-  } else {
-    show("Wi-Fi failed", "Check SSID/password");
-    textUntil = 0xFFFFFFFF;                          // keep this on screen
+  randomSeed(micros());
+  if (WiFi.status() != WL_CONNECTED) {
+    show("Wi-Fi not found:", WIFI_SSID, "Hotspot 2.4GHz? Retrying");
+    textUntil = 0xFFFFFFFF;                          // keep this on screen until connected
+    nextWifiTry = millis() + 10000;
   }
+  checkWifi();                                       // connected: start the web server, show the IP
 }
 
 void loop() {
+  checkWifi();          // reconnects automatically if the hotspot appears later
   web.handleClient();   // LAPTOP-MIC MODE: actions sent from laptop_mic.py
   faceTick();           // blink, glance, mood timeouts
 
