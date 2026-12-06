@@ -45,7 +45,7 @@ STOP_SOUNDALIKES = {"shop", "top", "stab", "stub", "stopp", "stock"}
 COMMAND_HINT_RE = re.compile(
     r"\b(look\w*|turn\w*|face|wav\w*|nod\w*|raise|lift|lower|drop|put|say|greet\w*|show|"
     r"danc\w*|shake|spin|swing|flap|celebrat\w*|party|move|point\w*|act|bow|"
-    r"left|right|arms?|hands?|head|hello|hi|bye|goodbye|yes|please|robot|robo|"
+    r"left|right|arms?|hands?|head|hello|hi|bye|goodbye|yes|please|robot|robo|robin|robbie|robby|"
     r"feel\w*|thanks?|love|awesome|amazing)\b")
 # (Bare emotion words like "happy" are not hints: "Happy Monday everyone!" is chatter.
 #  "I'm happy" / "I'm sad" are caught by the feelings rows in TRICKS instead.)
@@ -115,7 +115,7 @@ FILLER = {
     "please", "can", "could", "would", "will", "you", "robot", "buddy", "hey",
     "ok", "okay", "the", "your", "to", "a", "now", "and", "then", "me", "at",
     "just", "kindly", "go", "it", "up", "for", "us", "also", "too", "quickly",
-    "let's", "lets", "do", "robo", "both",
+    "let's", "lets", "do", "robo", "robin", "robbie", "robby", "both",
     "i", "i'm", "im", "so", "really", "very", "today", "oh", "wow", "much",   # feelings talk
 }
 
@@ -136,19 +136,31 @@ def is_stop(text: str) -> bool:
     return bool(STOP_RE.search(normalise(text)))
 
 
+COMMON_NAMES = {"robot"}   # wake names that are also everyday words
+
+
 def split_wake(text: str, names) -> tuple:
-    """Hands-free mode: was the robot addressed by name, at the start ("hey robo, look left")
-    or at the end ("look left, robo")? Returns (addressed, rest of the command)."""
+    """Hands-free mode: was the robot addressed by name, at the start ("hey robin, look left")
+    or at the end ("look left, robin")? Returns (addressed, rest of the command)."""
     t = normalise(text)
     alt = "|".join(re.escape(normalise(n)) for n in names if normalise(n))
     if not alt:
         return True, t
-    m = re.match(rf"^(?:(?:hey|hi|ok|okay)\s+)?(?:{alt})\b\s*(.*)$", t)
+    m = re.match(rf"^(?:(?:hey|hi|hello|helo|hallo|ok|okay|yo|oh|so|please|excuse me|hey there)\s+){{0,2}}(?:{alt})\b\s*(.*)$", t)
     if m:
         return True, m.group(1).strip()
     m = re.match(rf"^(.*?)\s*\b(?:{alt})$", t)
     if m:
         return True, m.group(1).strip()
+    # Names ("robin", "robo") count anywhere in the sentence: nobody says them by
+    # accident. Everyday words like "robot" only count at the start or end, otherwise every
+    # "the robot is cool" from the audience would be treated as a command.
+    unique = "|".join(re.escape(normalise(n)) for n in names
+                      if normalise(n) and normalise(n) not in COMMON_NAMES)
+    if unique:
+        m = re.search(rf"\b(?:{unique})\b", t)
+        if m:
+            return True, re.sub(r"\s+", " ", t[:m.start()] + " " + t[m.end():]).strip()
     return False, t
 
 
@@ -194,6 +206,18 @@ def parse(text: str):
     return actions[:8], (len(actions) > 0 and not extra)
 
 
+# Requests that need the camera: copy my pose, or say what you see. Rule R4-cloud-vision sends
+# them to the cloud with one camera frame (only when the client has a camera).
+VISION_RE = re.compile(
+    r"\b(imitate|copy|mirror|mimic|do (?:what|as) i do|do the same|"
+    r"what am i (?:doing|holding|wearing|showing)|what (?:do|can) you see|can you see|"
+    r"look at (?:me|this)|what is this|what's this|who am i)\b")
+
+
+def wants_vision(text: str) -> bool:
+    return bool(VISION_RE.search(normalise(text)))
+
+
 def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up, addressed=False):
     """Decision after the edge tier has transcribed the audio.
 
@@ -227,6 +251,12 @@ def decide_after_edge(transcript, confidence, no_speech_prob, mode, network_up, 
     # adaptive
     if not t or no_speech_prob > NO_SPEECH_MAX:
         return {"route": "none", "actions": [], "rule": "R2-no-speech", "reply": "Didn't catch that"}
+
+    # Vision: "imitate me" can't be done from words alone, so it always needs the cloud
+    if wants_vision(t):
+        if network_up:
+            return {"route": "cloud", "actions": [], "rule": "R4-cloud-vision", "reply": "Let me see..."}
+        return {"route": "none", "actions": [], "rule": "R5-offline-vision", "reply": "I need the internet to see"}
 
     if understood and confidence >= CONF_MIN and not NEGATION_RE.search(t):
         return {"route": "edge", "actions": actions, "rule": "R3-edge-confident",

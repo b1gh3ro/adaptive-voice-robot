@@ -157,6 +157,8 @@ void sayThen(const String& reply, const String& after) {
 // ---------- Body language (small moves around where the head points) ----------
 #define IDLE_HEAD_MOVES 1   // 0 = the head stays still when idle (only the eyes move)
 int panPos = 90;            // where the head is supposed to point (set by actions)
+int trackTarget = -1;       // face tracking: where the head is gliding to (-1 = not tracking)
+unsigned long lastTrackAt = 0;  // when the laptop last sent a face position
 
 void setPan(int angle) { panPos = angle; panServo.write(angle); }
 
@@ -193,7 +195,7 @@ void faceTick() {
   }
   if (!blinking && now >= nextBlink) { blinking = true; blinkEnd = now + 130; drawFace(true); return; }
   if (blinking && now >= blinkEnd) { blinking = false; nextBlink = now + random(2500, 6000); redraw = true; }
-  if (mood == MOOD_NORMAL && lookX == 0 && glanceX == 0 && now >= nextGlance) {
+  if (mood == MOOD_NORMAL && lookX == 0 && glanceX == 0 && now >= nextGlance && now - lastTrackAt > 3000) {
     glanceX = random(0, 2) ? 1 : -1; glanceEnd = now + 700; redraw = true;
     if (IDLE_HEAD_MOVES && random(0, 3) == 0) panServo.write(panPos + glanceX * 10);  // sometimes the head follows
   }
@@ -332,6 +334,8 @@ int32_t recordAudio() {
 // "stop" freezes the robot immediately - even in the middle of a dance.
 String actionQueue = "";        // comma-separated actions still to do
 bool abortMove = false;         // set when a new command arrives during a move
+bool acting = false;            // an action is running right now
+unsigned long trackQuietUntil = 0;  // face tracking leaves the head alone until then
 
 bool waitMs(unsigned long ms) { // returns true if the current move should be abandoned
   unsigned long t0 = millis();
@@ -351,6 +355,8 @@ void stopNow() {
   setPan(90);
   armServo.write(ARM_REST);
   armServo2.write(ARM2_REST);
+  trackQuietUntil = millis() + 5000;   // stop means hold still: no face tracking for 5 s
+  trackTarget = -1;
   Serial.println("STOP (interrupts everything)");
 }
 
@@ -521,6 +527,31 @@ void handleDo() {
   queueActions(actions);               // loop() runs them; "stop" happens right now
 }
 
+// ---------- Face tracking: the laptop camera sends /track?deg=<30..150> a few times a second
+// The head turns towards the person. Ignored while an action runs, and for a moment after one,
+// so commands (and "stop") always win over tracking.
+void handleTrack() {
+  web.send(200, "text/plain", "ok");
+  if (!web.hasArg("deg") || acting || actionQueue.length() || millis() < trackQuietUntil) return;
+  trackTarget = constrain(web.arg("deg").toInt(), 30, 150);   // loop() glides the head there
+  if (mood == MOOD_SLEEPY) setFace(MOOD_NORMAL);      // someone is here: wake up
+  lastActivity = lastTrackAt = millis();
+  int8_t eyes = trackTarget > 105 ? 1 : (trackTarget < 75 ? -1 : 0);   // the eyes lead the head
+  if (eyes != lookX) { lookX = eyes; drawFace(false); }
+}
+
+// Called from loop(): move the head smoothly towards trackTarget (fast when far, slow when close),
+// so it glides instead of jumping between the positions the camera sends.
+unsigned long nextTrackStep = 0;
+void trackTick() {
+  if (trackTarget < 0 || acting || actionQueue.length() || millis() < nextTrackStep) return;
+  nextTrackStep = millis() + 20;                       // 50 steps a second
+  int diff = trackTarget - panPos;
+  if (diff == 0) return;
+  int step = constrain(abs(diff) / 4, 1, 6);           // ease in: big gap = bigger steps
+  setPan(panPos + (diff > 0 ? step : -step));
+}
+
 // ---------- Wi-Fi (keeps retrying, so the hotspot can be switched on after the robot) ----------
 bool wifiUp = false, webStarted = false;
 unsigned long nextWifiTry = 0;
@@ -529,7 +560,7 @@ void checkWifi() {
   bool connected = WiFi.status() == WL_CONNECTED;
   if (connected && !wifiUp) {                      // just connected (or reconnected)
     bool firstTime = !webStarted;
-    if (!webStarted) { web.on("/do", handleDo); web.begin(); webStarted = true; }
+    if (!webStarted) { web.on("/do", handleDo); web.on("/track", handleTrack); web.begin(); webStarted = true; }
     Serial.println("Ready! IP: " + WiFi.localIP().toString());
     caption = "IP " + WiFi.localIP().toString();   // stays until the first command
     setFace(MOOD_HAPPY, 1500);                     // hello!
@@ -612,6 +643,7 @@ void loop() {
   checkWifi();          // reconnects automatically if the hotspot appears later
   web.handleClient();   // LAPTOP-MIC MODE: actions sent from laptop_mic.py
   faceTick();           // blink, glance, mood timeouts
+  trackTick();          // face tracking: glide the head towards the person
 
   // Run queued actions one at a time. While each one moves, waitMs() keeps
   // listening, so "stop" or a new command can cut in.
@@ -621,7 +653,13 @@ void loop() {
     actionQueue = comma < 0 ? "" : actionQueue.substring(comma + 1);
     next.trim();
     abortMove = false;
-    if (next.length()) doAction(next);
+    if (next.length()) {
+      acting = true;
+      trackTarget = -1;                   // the action owns the head now
+      doAction(next);
+      acting = false;
+      trackQuietUntil = millis() + 2500;  // let the move be seen before following faces again
+    }
   }
 
   // TEXT MODE (no mic needed): type a command in Serial Monitor and press Enter

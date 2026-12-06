@@ -59,7 +59,7 @@ AUDIO_DIR = HERE / "recordings"
 
 _ROUTINES = "\n".join(f"   - {name}: {actions}" for name, _, actions, _ in TRICKS)
 
-PROMPT = f"""You are Robo, a small, friendly desk robot with a cardboard body, built as a
+PROMPT = f"""You are Robin, a small, friendly desk robot with a cardboard body, built as a
 university engineering project. You receive voice commands and decide what your body does.
 
 YOUR BODY
@@ -108,7 +108,7 @@ Answer with JSON only, in this exact shape:
 
 # Edge hint: biases Whisper toward the robot's vocabulary. Tested on real recordings:
 # "Use your arm" -> "Raise your arm", "Live" -> "Wave", "Don't" -> "Dance"; silence stays silent.
-WHISPER_HINT = os.environ.get("WHISPER_HINT", "Robo, look left. Look right. Wave your hand. Nod. "
+WHISPER_HINT = os.environ.get("WHISPER_HINT", "Robin, look left. Look right. Wave your hand. Nod. "
                               "Raise your arm. Lower your arm. Stop. Dance for me. Shake your head.")
 
 app = FastAPI(title="Voice robot - adaptive edge/cloud")
@@ -215,6 +215,37 @@ def ask_cloud(contents) -> tuple:
     raise RuntimeError(" | ".join(errors))
 
 
+VISION_PROMPT = PROMPT.replace("grab things, see, or speak", "grab things, or speak").replace(
+    "Listen to the audio clip and return:",
+    """You can SEE: the image is what your camera sees right now; the person in it is facing you.
+The command they said is given below the image (already transcribed).
+
+IMITATION ("imitate me", "copy me", "mirror me", "do what I do"): copy their pose like a mirror.
+Your camera image is not flipped, so things on the IMAGE's LEFT side are on YOUR left:
+   - an arm raised on the image's LEFT side   -> raise_left_arm
+   - an arm raised on the image's RIGHT side  -> raise_arm
+   - both arms up                             -> raise_arms
+   - arms down                                -> lower_arms
+   - waving hand: wave (image right) or wave_both
+   - head turned towards the image's LEFT     -> look_left; towards the RIGHT -> look_right;
+     facing you -> center
+   - Copy only what you clearly see. Unclear pose -> [] and reply "Strike a pose!"
+OTHER QUESTIONS ("what am I holding?", "what do you see?"): answer in the reply (max 40
+characters), with a fitting action if one suits (e.g. nod).
+
+Return:""")
+
+
+def cloud_vision(jpeg: bytes, text: str) -> tuple:
+    """A camera frame + the spoken request -> (result dict, model name)."""
+    if MOCK:
+        time.sleep(1.5)
+        return {"transcript": text, "actions": ["raise_arm"], "reply": "(mock) Like this?"}, "mock"
+    from google.genai import types
+    return ask_cloud([VISION_PROMPT, types.Part.from_bytes(data=jpeg, mime_type="image/jpeg"),
+                      f"Command: {text}"])
+
+
 def cloud(*, text=None, wav=None) -> tuple:
     """Typed text or a WAV clip -> (result dict, model name)."""
     if MOCK:
@@ -269,12 +300,15 @@ def health():
 
 
 # ------------------------------------------------------------- the pipeline
-async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None, wake=None, armed=False):
+async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None, wake=None, armed=False,
+                       camera=False):
     """Shared by /infer (audio) and /infer_text. Returns the response dict.
 
     wake:  robot names for hands-free mode. Then only commands addressed by name are run
            (rule R0), except "stop", which never needs the name. armed=True means the name
            was just said on its own, so this utterance is the command.
+    camera: the client can send a camera frame. Vision requests ("imitate me") then come back
+            with need_image=True, and the client sends the frame to /see.
     """
     t_start = time.perf_counter()
     out = {"mode": mode, "tier": "", "rule": "", "edge_ms": 0, "cloud_ms": 0, "cloud_model": "",
@@ -357,6 +391,10 @@ async def run_pipeline(mode, *, pcm=None, sample_rate=16000, wav=None, text=None
         out["tier"] = "edge" if decision["route"] == "edge" else "edge-reject"
         return done({"transcript": tr, "actions": decision["actions"], "reply": decision["reply"]})
 
+    if decision["rule"] == "R4-cloud-vision" and camera:
+        out["tier"] = "cloud"
+        return done({"transcript": tr, "actions": [], "reply": decision["reply"], "need_image": True})
+
     out["tier"] = "cloud"
     r, err = await call_cloud()
     if r is None:
@@ -377,21 +415,21 @@ def finish(resp: dict, source: str, audio_file: str = "") -> dict:
     return resp
 
 
-def wake_args(x_wake, x_wake_armed) -> dict:
-    """Headers X-Wake: "robo,robot" (hands-free mode) and X-Wake-Armed: "1"."""
+def wake_args(x_wake, x_wake_armed, x_camera=None) -> dict:
+    """Headers X-Wake: "robin,robot" (hands-free mode), X-Wake-Armed: "1", X-Camera: "1"."""
     names = [n.strip() for n in (x_wake or "").split(",") if n.strip()]
-    return {"wake": names or None, "armed": x_wake_armed == "1"}
+    return {"wake": names or None, "armed": x_wake_armed == "1", "camera": x_camera == "1"}
 
 
 @app.post("/infer")
 async def infer(request: Request, x_sample_rate: int = Header(16000), x_mode: str = Header(None),
-                x_wake: str = Header(None), x_wake_armed: str = Header(None)):
+                x_wake: str = Header(None), x_wake_armed: str = Header(None), x_camera: str = Header(None)):
     pcm = await request.body()
     if len(pcm) < 1000:
         return JSONResponse({"error": "audio too short"}, status_code=400)
     wav = wav_bytes(pcm, x_sample_rate)
     resp = await run_pipeline(pick_mode(x_mode), pcm=pcm, sample_rate=x_sample_rate, wav=wav,
-                              **wake_args(x_wake, x_wake_armed))
+                              **wake_args(x_wake, x_wake_armed, x_camera))
     name = ""
     if resp["rule"] != "R0-not-addressed":     # don't keep recordings of talk that wasn't a command
         AUDIO_DIR.mkdir(exist_ok=True)
@@ -407,3 +445,27 @@ async def infer_text(request: Request, x_mode: str = Header(None),
     text = (await request.body()).decode("utf-8", errors="ignore").strip()[:200]
     resp = await run_pipeline(pick_mode(x_mode), text=text, **wake_args(x_wake, x_wake_armed))
     return finish(resp, f"typed {text!r}")
+
+
+@app.post("/see")
+async def see(request: Request, q: str = ""):
+    """Vision: a JPEG camera frame + the request already heard ("imitate me") -> Gemini -> clean().
+    Called by the client after /infer answered need_image=True."""
+    t0 = time.perf_counter()
+    jpeg = await request.body()
+    q = q.strip()[:200]
+    out = {"mode": "adaptive", "tier": "cloud", "rule": "R4-cloud-vision", "edge_ms": 0, "cloud_ms": 0,
+           "cloud_model": "", "confidence": "", "no_speech": "", "edge_transcript": q, "error": ""}
+    if is_stop(q):                                   # never send a stop to the cloud
+        r = {"transcript": q, "actions": ["stop"], "reply": "Stopped."}
+    else:
+        try:
+            raw, out["cloud_model"] = await asyncio.wait_for(asyncio.to_thread(cloud_vision, jpeg, q),
+                                                             CLOUD_TIMEOUT_S * len(CLOUD_MODELS) + 2)
+            r = clean(raw)
+            r["transcript"] = q
+        except Exception as e:
+            out["error"] = f"{type(e).__name__}: {e}"[:300]
+            r = {"transcript": q, "actions": [], "reply": "I couldn't see that"}
+    out["cloud_ms"] = out["server_ms"] = round((time.perf_counter() - t0) * 1000)
+    return finish({**r, **out}, f"saw a frame for {q!r}")

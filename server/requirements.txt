@@ -4,3 +4,4 @@ google-genai
 faster-whisper
 numpy
 sounddevice
+opencv-python        # vision (--look); optional

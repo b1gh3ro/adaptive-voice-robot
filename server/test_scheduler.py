@@ -62,6 +62,12 @@ DECIDE_CASES = [
     ("say goodbye", 0.9, 0.05, "adaptive", False, "none", "R5"),    # offline: never guess
     ("look left", 0.9, 0.05, "adaptive", False, "edge", "R3"),     # offline still works
     ("don't wave", 0.9, 0.05, "edge", False, "edge", "edge-only"), # baseline acts naively
+    ("imitate me", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-vision"),   # needs the camera
+    ("copy what I'm doing", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-vision"),
+    ("what am I holding?", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-vision"),
+    ("look at me", 0.9, 0.05, "adaptive", True, "cloud", "R4-cloud-vision"),
+    ("imitate me", 0.9, 0.05, "adaptive", False, "none", "R5-offline-vision"),
+    ("stop copying me", 0.9, 0.05, "adaptive", True, "edge", "R1"),            # stop still wins
 ]
 
 
@@ -78,9 +84,9 @@ def main():
         ok = d["rule"].startswith(rule)
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  soundalike {text!r} addressed={addressed} -> {d['rule']}")
-    ok = split_wake("Rubik, wave your hands.", ["robo", "robot", "rubik"]) == (True, "wave your hands")
+    ok = split_wake("Robyn, wave your hands.", ["robin", "robyn", "robot"]) == (True, "wave your hands")
     fails += not ok
-    print(f"{'PASS' if ok else 'FAIL'}  name variant 'Rubik' accepted")
+    print(f"{'PASS' if ok else 'FAIL'}  name variant 'Robyn' accepted")
     # addressed by name ("Robo, tell me a joke"): clearly meant for the robot, so it may use the cloud
     for text, addressed, route in [("tell me a joke", True, "cloud"), ("tell me a joke", False, "none")]:
         d = decide_after_edge(text, 0.9, 0.05, "adaptive", True, addressed=addressed)
@@ -92,12 +98,18 @@ def main():
         ok = d["route"] == route and d["rule"].startswith(rule)
         fails += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {mode:8} net={net!s:5} {text!r:22} -> {d['route']:5} {d['rule']}")
-    names = ["robo", "robot"]
+    names = ["robin", "robo", "robot"]
     for text, want in [
-        ("Robo, look left.", (True, "look left")),
+        ("Robin, look left.", (True, "look left")),
         ("Hey robot, dance for me!", (True, "dance for me")),
-        ("look left, robo", (True, "look left")),
-        ("Robo.", (True, "")),                          # name only -> wait for the command
+        ("look left, robin", (True, "look left")),
+        ("Robin.", (True, "")),                          # name only -> wait for the command
+        ("Hello, Robin, dance.", (True, "dance")),        # greeting before the name
+        ("Okay hello robin, wave", (True, "wave")),
+        ("Hello Robin.", (True, "")),
+        ("hello there, the robot is cool", (False, "hello there the robot is cool")),
+        ("can you please robin dance for me", (True, "can you please dance for me")),  # made-up name mid-sentence
+        ("I think robin should wave", (True, "i think should wave")),
         ("look left", (False, "look left")),            # not addressed -> ignore
         ("the robot is cool though", (False, "the robot is cool though")),  # name mid-sentence
         ("roboticist", (False, "roboticist")),          # not the whole word

@@ -4,7 +4,7 @@ How to set up, run and talk through the live demo of the adaptive edge-cloud voi
 There are two formats:
 
 - **[The 10-minute demo](#4-the-10-minute-talk-script)**: an evaluation slot. One argument, one demo step per point.
-- **[The 1-hour showcase](#5-the-1-hour-showcase)**: everything the system can do, including hands-free mode, resilience, a look under the hood, and time for the audience to try it.
+- **[The 1-hour showcase](#5-the-1-hour-showcase)**: everything the system can do, including hands-free mode, vision (it follows your face, look-to-talk, "imitate me"), resilience, a look under the hood, and time for the audience to try it.
 - **[For a non-technical panel](#0-for-a-non-technical-panel)**: the same robot, explained in everyday language. Read this first if your judges aren't engineers.
 
 Both use the same setup (sections 1–2). The 10-minute talk follows one argument, and each demo step is evidence for the next sentence:
@@ -35,34 +35,41 @@ Non-technical judges score **what it does, why it matters, and whether you can e
 | R0–R5, grammar, confidence, logs, tests | leave them out (save them for questions) |
 
 ### The one big idea (practise saying this in 20 seconds)
-> *"Robo has three brains. A **reflex**, like pulling your hand off a hot stove. A **quick brain** that understands simple instructions instantly, even without internet. And an **expert on the internet** that understands almost anything, but is slow, costs money and needs Wi-Fi. My project is the **decision-maker** that picks the right brain for every sentence. And one rule is never broken: **'stop' always works instantly**, because you wouldn't want your car's brakes to wait for an internet connection."*
+> *"Robin has three brains. A **reflex**, like pulling your hand off a hot stove. A **quick brain** that understands simple instructions instantly, even without internet. And an **expert on the internet** that understands almost anything, but is slow, costs money and needs Wi-Fi. My project is the **decision-maker** that picks the right brain for every sentence. And one rule is never broken: **'stop' always works instantly**, because you wouldn't want your car's brakes to wait for an internet connection."*
 
 ### Order: wow first, explanation second (about 10 minutes)
-1. **Open with a moment, not a slide.** Hands-free: *"Robo, dance for me."* It dances. *"Hi, I'm [name], and this is Robo."*
+1. **Open with a moment, not a slide.** Hands-free: *"Robin, dance for me."* It dances. *"Hi, I'm [name], and this is Robin."*
 2. **Show it has a personality.** *"I'm so happy today!"*: it celebrates with both arms and says *Yay! Me too!* Then *"I'm feeling tired"*: it comforts you.
 3. **The one big idea** (above). Point at the robot while you say "three brains".
-4. **Fast vs slow:** say *"wave your hand"* in the CLOUD window, then in ADAPTIVE. *"Same request. The internet way took several seconds; Robo's own brain took half a second."*
+4. **Fast vs slow:** say *"wave your hand"* in the CLOUD window, then in ADAPTIVE. *"Same request. The internet way took several seconds; Robin's own brain took half a second."*
 5. **It knows when to ask the expert:** *"say goodbye"*. *"It didn't know that one, so it asked the expert, and worked out that goodbye means a wave."*
 6. **The safety moment:** *"raise both arms"*, then **"Stop!"**. *"Stop never waits for anyone."*
 7. **Pull the plug:** turn the phone's mobile data off. *"look to the right"* still works, *"stop"* still works, and *"say goodbye"* politely says it's offline instead of guessing. *"No internet, still safe."*
-8. **The surprising discovery** (judges love a story): *"When my microphone broke, it only recorded static. I sent that static to the internet AI, and it confidently 'heard' the word **stop**. Nobody had said anything. So Robo now checks that a person actually spoke, and ignores people chatting nearby, which also saves money."*
-9. **Invite a judge to talk to it:** *"Would you like to try? Say 'Robo, wave your hand'."* People remember the robot they talked to.
+8. **The surprising discovery** (judges love a story): *"When my microphone broke, it only recorded static. I sent that static to the internet AI, and it confidently 'heard' the word **stop**. Nobody had said anything. So Robin now checks that a person actually spoke, and ignores people chatting nearby, which also saves money."*
+9. **Invite a judge to talk to it:** *"Would you like to try? Say 'Robin, wave your hand'."* People remember the robot they talked to.
 10. **Close:** *"Fast where it can be, smart where it needs to be, and always safe. Next, I'm putting the same decision-maker into a four-legged walking robot, which is being 3D-printed right now."* Then **"celebrate"**.
 
 ### Fun moments that always work
-Sprinkle these in. They all run on Robo's own quick brain, so they're instant and don't depend on the internet:
+Sprinkle these in. They all run on Robin's own quick brain, so they're instant and don't depend on the internet:
 
-| Moment | You say | Robo does |
+| Moment | You say | Robin does |
 |---|---|---|
-| **The intro** | *"Robo, say hello to the judges."* … then *"wave both hands"* | Waves, then waves with both hands. *"It gets shy, so it waves twice."* |
-| **Bored judge rescue** | *"Robo, I think the judges are bored."* … *"I'm bored"* | It dances. *"It takes that very personally."* |
+| **The intro** | *"Robin, say hello to the judges."* … then *"wave both hands"* | Waves, then waves with both hands. *"It gets shy, so it waves twice."* |
+| **Bored judge rescue** | *"Robin, I think the judges are bored."* … *"I'm bored"* | It dances. *"It takes that very personally."* |
 | **Mood swing** | *"I'm so happy!"* → *"I'm feeling tired"* → *"Yay!"* | Celebrates, comforts you, celebrates again. *"It's more supportive than my friends."* |
 | **The freeze game** | *"Hands up!"* … *"windmill"* … **"STOP!"** | Arms up, arms spinning, then frozen with angry eyebrows. *"Even mid-party, stop wins."* |
-| **Compliment** | *"Good job, Robo."* | Nods and waves: *Thank you!* |
+| **Compliment** | *"Good job, Robin."* | Nods and waves: *Thank you!* |
 | **Nap time** | Just talk for a minute without commanding it | Its eyes droop and its head tilts: it's dozing. *"I bore it too."* Any command wakes it up |
-| **The finale** | *"Robo, celebrate!"* | Both arms up, two-handed wave, happy eyes |
+| **The finale** | *"Robin, celebrate!"* | Both arms up, two-handed wave, happy eyes |
 
-**Comedy rules:** let the robot do the punchline: say the command, then wait for the movement **before** you speak. Keep a straight face; the robot is funnier when you treat it seriously. And if Robo misunderstands something, own it: *"See? Even robots get nervous in front of judges."*
+Two more with the camera on (`--look`; these use vision, and "imitate me" uses the internet):
+
+| Moment | You do | Robin does |
+|---|---|---|
+| **It's watching you** | Walk slowly across in front of it | Its head and eyes follow you. *"It's very nosy."* |
+| **Copycat** | Raise one arm: *"Robin, imitate me."* | Raises its arm on the same side, like a mirror |
+
+**Comedy rules:** let the robot do the punchline: say the command, then wait for the movement **before** you speak. Keep a straight face; the robot is funnier when you treat it seriously. And if Robin misunderstands something, own it: *"See? Even robots get nervous in front of judges."*
 
 ### Questions non-technical judges ask
 | Question | Short answer |
@@ -72,16 +79,16 @@ Sprinkle these in. They all run on Robo's own quick brain, so they're instant an
 | *Does it need the internet?* | Only for unusual requests. Everyday commands and "stop" work offline. |
 | *Does it understand Hindi or Telugu?* | The internet brain does, including Hinglish. The quick brain is English-only for now. |
 | *Is it really AI?* | Yes, two AIs (one on the laptop, one on the internet) plus my decision-maker, which chooses between them. |
-| *Is it listening to everything? (privacy)* | In hands-free mode it only responds when you say "Robo". Conversation that isn't for it is thrown away: not sent anywhere, not saved. |
+| *Is it listening to everything? (privacy)* | In hands-free mode it only responds when you say "Robin". Conversation that isn't for it is thrown away: not sent anywhere, not saved. |
 | *What was the hardest part?* | The microphone story: I damaged it while soldering, found the fault by analysing the recordings, and that bug turned into my most important safety rule. |
 | *What did you build yourself?* | The decision-maker, the robot's software and face, the voice pipeline, and the body. The AI models are existing tools that I combined and controlled. |
 | *What's next?* | A reflex brain inside the robot itself, a decision-maker that learns from experience, and the walking body. |
 
 ### Tips
 - **Face the judges, not the laptop.** Make the terminal font big, but let the **robot** be the screen: its face shows what it heard and which brain answered.
-- **Turn the laptop volume up.** Robo says its replies out loud ("Yay! Me too!"), which lands much better with a non-technical audience than reading the screen. (`--mute` if you ever need silence.)
+- **Turn the laptop volume up.** Robin says its replies out loud ("Yay! Me too!"), which lands much better with a non-technical audience than reading the screen. (`--mute` if you ever need silence.)
 - **Pause after each movement.** Let them react before you explain.
-- If something fails, smile: *"That's the internet being slow, which is exactly why Robo doesn't rely on it."*
+- If something fails, smile: *"That's the internet being slow, which is exactly why Robin doesn't rely on it."*
 
 ---
 
@@ -94,6 +101,9 @@ Sprinkle these in. They all run on Robo's own quick brain, so they're instant an
 - [ ] **Servo power:** a 5 V phone charger needs a wall socket. Bring an extension cord, or a **5 V power bank** (same USB cable, no socket needed).
 - [ ] **Gemini quota:** don't run `evaluate.py` on demo morning. Free keys have daily limits.
 - [ ] Laptop charged, mic not muted, terminal font large (`Ctrl` + scroll).
+- [ ] **Flash the latest firmware** (`voice_node.ino`: Verify, then Upload). Face following needs its `/track` endpoint.
+- [ ] **Camera check:** `python gaze.py` → prints `Detector: YuNet` and draws a green box on your face. Black window = camera shutter closed, the camera-off key pressed, or another app (Zoom, Teams, Camera, another `laptop_mic --look`) is using it.
+- [ ] **Place the laptop right behind the robot**, webcam at face height, so looking at the robot means looking at the camera.
 
 ## 2. Setup at the venue (5 minutes, before you're called)
 
@@ -125,8 +135,10 @@ $host.UI.RawUI.WindowTitle = "ADAPTIVE (ours)";   python laptop_mic.py --esp $ES
 
 **For the 1-hour showcase, also open:**
 ```powershell
-# window 5: hands-free (start it only during that block - it hears everything)
-$host.UI.RawUI.WindowTitle = "HANDS-FREE";  python laptop_mic.py --esp $ESP --listen
+# window 5: hands-free + vision (start it only during that block - it hears and sees everything)
+$host.UI.RawUI.WindowTitle = "HANDS-FREE";  python laptop_mic.py --esp $ESP --listen --look
+#   head turns the wrong way: add --flip   turns too little/much: --gain 50 / --gain 25
+#   show the camera view to the panel: --show-camera     no head following: --no-follow
 # window 6: typing backup + "under the hood" (tests, logs)
 $host.UI.RawUI.WindowTitle = "TYPE / TOOLS"; python laptop_mic.py --esp $ESP --type
 ```
@@ -282,7 +294,7 @@ For a guide meeting, a lab open day, an interview, or anyone who wants to see **
 | 0:05 | B. The design | Three tiers, the scheduler's rules R0–R5, "the cloud is expensive" |
 | 0:15 | C. Speed | Always-cloud vs always-edge vs adaptive, side by side |
 | 0:25 | D. Understanding and safety | Unknown words, the negation trap, stop, silence, chatter |
-| 0:33 | E. Hands-free | "Robo, look left", ignored conversation, stop without the name |
+| 0:33 | E. Hands-free and vision | "Robin, look left", ignored conversation, follow-ups, stop mid-sentence, face following, look-to-talk, "imitate me" |
 | 0:41 | F. Resilience | Internet off, cloud overload fallback, typing backup |
 | 0:46 | G. Under the hood | Decision log, the test suite, code layout, the face firmware |
 | 0:51 | H. Results and honesty | Numbers, findings, limitations |
@@ -319,54 +331,24 @@ Follow **run-order steps 1–5** (section 3), then add:
 3. **[ADAPTIVE → "raise your arm"]**, then **"wait, stop!"**: stern face, arm down, edge R1.
 4. **[ADAPTIVE → press Enter, stay silent]**: R2, confused squint.
 5. **[ADAPTIVE → "what's for dinner today?"]**: *Not a robot command*, **no cloud call**. *"In testing, the cloud made the robot raise its arm for 'Happy Monday!'. Chatter is now dropped before it costs anything, or does anything."*
-6. **[ADAPTIVE → "I'm so happy!"]**, then **"I'm feeling tired"**: Robo reciprocates (celebrates, then comforts). *"Common feelings are handled at the edge; anything subtler, like Hinglish, goes to the cloud, which is told to respond in kind."*
+6. **[ADAPTIVE → "I'm so happy!"]**, then **"I'm feeling tired"**: Robin reciprocates (celebrates, then comforts). *"Common feelings are handled at the edge; anything subtler, like Hinglish, goes to the cloud, which is told to respond in kind."*
 7. **[TYPE → "ruko"]**: stop. *"Hindi and Telugu stop words too; the cloud also understands Hinglish."*
 
-### E. Hands-free (0:33–0:41)
-Start **window 5** (`--listen`). *Stay quiet for one second while it calibrates.*
-1. **"Robo, look to the left."**: acts.
-2. Talk to the audience normally for a few seconds: the terminal shows `(ignored, not addressed: ...)`. *"It hears us, but we weren't talking to it, so no action and no cloud call."*
-3. **"Robo."** (wide eyes, *Yes?*) … **"wave your hand."**
-4. **"Stop!"** without the name: it stops. *"Safety never waits for politeness."*
-5. **Invite someone from the audience** to try "Robo, dance for me". People remember the moment they talked to it.
+### E. Hands-free and vision (0:33–0:41)
+Start **window 5** (`--listen --look`). *Stay quiet for one second while it calibrates.*
+1. **"Robin, look to the left."**: acts.
+2. Talk to the audience normally, looking at them: the terminal shows `(ignored, not addressed: ...)`. *"It hears us, but we weren't talking to it, so no action and no cloud call."*
+3. **"Robin."** (wide eyes, *Yes?*) … **"wave your hand."**
+4. **Follow-up:** right after it answers, say "**now dance**" without the name. *"Like a conversation: for 8 seconds after it answers, it knows you're still talking to it."*
+5. **Barge-in:** "Robin, tell me a joke" … while it's still talking, "**stop!**" *"It listens while it talks, but only 'stop' can interrupt it, so it never reacts to its own voice."*
+6. **Face following:** walk slowly from one side of the robot to the other. The head and the eyes follow you. *"A neural face detector, YuNet, runs on the laptop camera; the robot glides its head towards the nearest face."*
+7. **Look-to-talk:** look straight at the robot and say "**wave your hand**" with no name. Terminal: `(you were looking at me)`. Then look away at the audience and say it again: ignored. *"Looking at it is the same as saying its name."*
+8. **"Robin, imitate me"** with your right hand raised: it raises the arm on the same side, like a mirror (`CLOUD R4-cloud-vision`). *"Copying needs understanding, so the scheduler sends one camera frame to the cloud. The answer still goes through the same safety filter."* Also try **"Robin, what am I holding?"** with a pen or bottle.
+9. **Invite someone from the audience** to try "Robin, dance for me", or "imitate me". People remember the moment they talked to it.
 
-**Stop window 5 (Ctrl+C) before you carry on**, or it will react whenever you say its name.
+Be upfront: *"The camera is the laptop's webcam for now, the same way the laptop microphone stands in for the robot's. An on-robot camera is planned."*
 
-### F. Resilience (0:41–0:46)
-1. **Internet off** (phone: mobile data off, wait ~10 s): run-order steps 11–14. Edge works, cloud commands say *Offline*, stop works. Data back on.
-2. **Cloud overload:** run `python test_cloud_fallback.py` in window 6: *"When Google answered 'overloaded' during my testing, the server now retries on a second model automatically. These tests prove the logic with a fake Gemini, and the log records which model answered."* Point at a real `via gemini-2.5-flash` line in the server window if one appears.
-3. **Typing backup** (window 6): type "look around". *"Same scheduler, no microphone: for noisy rooms, or accessibility."*
-
-### G. Under the hood (0:46–0:51)
-In window 6:
-```powershell
-python test_scheduler.py        # every rule, the grammar, tricks, wake word, the R4 gate
-python test_cloud_fallback.py   # cloud fallback with a fake Gemini
-```
-*"All rules are pure functions with no network or hardware, so they're unit-tested, and the same file is what you see on the slide."*
-
-Then open `server/decision_log.csv` in VS Code or Excel: *"Every command is logged: tier, rule, edge and cloud milliseconds, confidence, which cloud model answered. This is the dataset for the learning scheduler."*
-
-Optional: show the firmware's `drawFace()` (eyes drawn with rounded rectangles, no library) and the GitHub repo with its build log.
-
-### H. Results and honesty (0:51–0:56)
-- If `results/summary.md` exists, show its table: accuracy per category, false actions on noise, latency per mode.
-- Findings worth saying out loud:
-  1. The cloud **hallucinated "stop" and "nod" from pure noise** (dead microphone).
-  2. The cloud **invented actions for chatter** ("Happy Monday!" → raise arm), which led to the R4 gate.
-  3. Whisper mishears short words ("stop" → "out."). The cloud rescued those, so short phrases still go up. That's also why an **on-device keyword spotter** is the real safety net.
-- Limitations: the device tier isn't built yet (microphone damaged while soldering), and the thresholds are hand-tuned.
-- A bug found and fixed in testing: "stop" during a dance used to wait for the dance to finish. The robot now keeps listening while it moves, so stop interrupts anything.
-
-### I. What's next (0:56–1:00)
-1. **Device tier**: keyword spotting on the ESP32, once the new microphones arrive.
-2. **Scheduler v2**: a contextual bandit that learns tier choices from the decision log.
-3. **ASTA-style baseline** for comparison with published work.
-4. **New body**: an 8-servo quadruped, already being printed. *"The scheduler doesn't care what body it drives."*
-
-Finish: **[ADAPTIVE → "celebrate"]**, then Q&A.
-
----
+**Stop window 5 (Ctrl+C) before you carry on**, or it will react whenever you say its name or look at it.
 
 ## 6. If something goes wrong
 
@@ -378,6 +360,10 @@ Finish: **[ADAPTIVE → "celebrate"]**, then Q&A.
 | Terminal says *Could not reach the ESP32* | Check the OLED's IP matches `$ESP`, and the laptop is on the hotspot. | — |
 | Robot doesn't move but the OLED updates | Servo power: charger or power bank on, ground wire to ESP32 GND. | — |
 | Only typing works, no voice | Check the mic isn't muted and the peak level is in the thousands. | — |
+| `Camera not available, look-to-talk off` or a black camera view | Close other apps using the camera; open the shutter / press the camera key. Carry on without `--look`: the name still works. | — |
+| Head turns **away** from people | Restart window 5 with `--flip`. | — |
+| Head twitches or chases the audience | Restart window 5 with `--no-follow`. Look-to-talk still works. | *"In a crowd it doesn't know who to look at, which is a real research problem: attention."* |
+| Judges chatting while looking at it trigger it | Restart window 5 without `--look`. | — |
 | No internet at all at the venue | Skip steps 1–2, 6 and 8. Run steps 11–14 as the main point: *"No internet here, which is the best demonstration of the edge."* Last resort: restart the server with `$env:MOCK="1"` **and say out loud that the cloud is simulated.** | — |
 
 ## 7. Likely questions, short answers
@@ -389,7 +375,11 @@ Finish: **[ADAPTIVE → "celebrate"]**, then Q&A.
 - **What if Whisper mishears "stop"?** Rule one fires on several stop words (stop, halt, wait, freeze, enough) at any confidence. If Whisper misses all of them, nothing happens, which is why the on-device keyword tier is the real long-term safety net.
 - **Can it stop in the middle of a dance?** Yes. The robot keeps listening while it moves, so "stop" freezes it instantly and a new command replaces the routine. (Testing found this bug: stop used to wait for the dance to end.)
 - **How is this different from existing work?** DDNN does device/edge/cloud early exit for images. ASTA routes the LLM step between a Jetson and the cloud based on CPU load, temperature and network latency, i.e. on *device health*; I route on *the command itself* (did the edge understand it, is it negated, is it a safety word). Willow makes the user choose local or cloud. This combines automatic three-tier selection, a microcontroller tier and a safety guarantee.
-- **How do you know the cloud's answer is safe?** Every model output is filtered against the 8 allowed actions, and "stop" overrides everything else.
+- **How do you know the cloud's answer is safe?** Every model output is filtered against the 13 allowed actions (max 8 per command), and "stop" overrides everything else.
+- **How does it know I'm looking at it?** YuNet, a small neural face detector in OpenCV (30+ frames/s on the CPU), gives each face's eyes and nose. If the nose is centred between the eyes, you're facing it; the face's size tells how close you are (within about 1.5 m counts). The times you were looking are matched against the time of each spoken phrase.
+- **Is the camera recording me?** No. Frames are processed in memory and dropped. Only for "imitate me" / "what am I holding?" is one frame sent to the cloud, and it isn't saved.
+- **Why send imitation to the cloud?** Detecting a face is fast and local; understanding a pose ("right arm up, head turned") needs a vision-language model. Next step: a pose-keypoint model (MediaPipe / YOLO-pose) on the laptop for continuous, offline imitation.
+- **Can a camera trick it into doing something unsafe?** No. Vision only adds a way to address it and one more cloud rule; every action still passes the same whitelist, and stop is still local.
 
 ---
 
@@ -409,8 +399,9 @@ Each scenario is a short story: a situation, what you do, what the robot does, a
 | 8 | **"The cloud provider is overloaded"** (this really happened during testing) | Restart the server with a retired model as primary: `$env:GEMINI_MODEL="gemini-2.5-flash-lite"`, then "say goodbye" | Server log: first model 404 → **answered via `gemini-2.5-flash`** | Automatic fallback to a second model; the log records which one answered |
 | 9 | **"Same command, three systems"**: the latency comparison | Say "wave your hand" in CLOUD, EDGE and ADAPTIVE | ~2–10 s vs ~0.5–1 s vs ~0.5–1 s | Adaptive matches the edge's speed and the cloud's understanding |
 | 10 | **"Party mode"**: a fun closer | "dance for me", "celebrate", "spin your arm" | Routines, happy eyes | New behaviours are just grammar rows, with no firmware change |
-| 11 | **"Hands-free, by name"**: talk to it like a person, no key press | `python laptop_mic.py --esp $ESP --listen`. Say "**Robo, look left**"; then "look right" *without* the name (ignored); then "Robo" alone (wide eyes, *Yes?*) followed by "wave your hand"; then just "**stop**" | Acts only when addressed by name. Chatter is ignored without a cloud call, but **stop works without the name** | Natural interaction, with safety still first. Use it in a *quiet* room; keep the Enter-key windows as backup |
-| 13 | **"Robo matches your mood"** | ADAPTIVE: "I'm so happy!", then "I'm feeling tired today", "I'm bored", "thank you Robo" | Happy routine (*Yay! Me too!*), a gentle nod (*Aww, I'm here for you*), a dance, nod + wave (*Thank you!*): all at the edge, instantly | It has a personality, and it still costs nothing. "I'm happy, now stop" still stops |
+| 11 | **"Hands-free, by name"**: talk to it like a person, no key press | `python laptop_mic.py --esp $ESP --listen`. Say "**Robin, look left**"; then "look right" *without* the name (ignored); then "Robin" alone (wide eyes, *Yes?*) followed by "wave your hand"; then just "**stop**" | Acts only when addressed by name. Chatter is ignored without a cloud call, but **stop works without the name** | Natural interaction, with safety still first. Use it in a *quiet* room; keep the Enter-key windows as backup |
+| 14 | **"It sees you"** | `--listen --look`. Walk past it; look at it and say "wave" without the name; say "Robin, imitate me" with an arm up | Head follows your face; acts on a look instead of the name; copies your pose like a mirror | Vision makes it natural to talk to, and the safety rules still apply |
+| 13 | **"Robin matches your mood"** | ADAPTIVE: "I'm so happy!", then "I'm feeling tired today", "I'm bored", "thank you Robin" | Happy routine (*Yay! Me too!*), a gentle nod (*Aww, I'm here for you*), a dance, nod + wave (*Thank you!*): all at the edge, instantly | It has a personality, and it still costs nothing. "I'm happy, now stop" still stops |
 | 12 | **"Loud room"**: the mic can't cope | `python laptop_mic.py --esp $ESP --type`, then type the same commands | Same scheduler, no Whisper | The pipeline isn't tied to one input method (accessibility) |
 
 ### What the face means (point at it while you demo)

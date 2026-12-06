@@ -122,9 +122,10 @@ def _post(url: str, body: bytes, headers: dict, timeout: float = 60):
     return result, round((time.perf_counter() - t0) * 1000)
 
 
-def _options(mode=None, wake=None, armed=False) -> dict:
-    """Optional headers: X-Mode (baseline), X-Wake (robot names, hands-free), X-Wake-Armed."""
-    h = {}
+def _options(mode=None, wake=None, armed=False, camera=False) -> dict:
+    """Optional headers: X-Mode (baseline), X-Wake (robot names, hands-free), X-Wake-Armed,
+    X-Camera (this client can send a camera frame for "imitate me")."""
+    h = {"X-Camera": "1"} if camera else {}
     if mode:
         h["X-Mode"] = mode
     if wake:
@@ -134,11 +135,19 @@ def _options(mode=None, wake=None, armed=False) -> dict:
     return h
 
 
-def send_audio(server: str, pcm: bytes, rate: int = RATE, mode=None, wake=None, armed=False):
+def send_audio(server: str, pcm: bytes, rate: int = RATE, mode=None, wake=None, armed=False,
+               camera=False):
     """Raw 16-bit PCM -> /infer (Whisper + scheduler). Returns (result, ms)."""
     headers = {"Content-Type": "application/octet-stream", "X-Sample-Rate": str(rate),
-               **_options(mode, wake, armed)}
+               **_options(mode, wake, armed, camera)}
     return _post(base_url(server) + "/infer", pcm, headers)
+
+
+def send_image(server: str, jpeg: bytes, request_text: str):
+    """Camera frame + the request already heard ("imitate me") -> /see. Returns (result, ms)."""
+    import urllib.parse
+    url = base_url(server) + "/see?q=" + urllib.parse.quote(request_text or "")
+    return _post(url, jpeg, {"Content-Type": "image/jpeg"})
 
 
 def send_text(server: str, text: str, mode=None, wake=None, armed=False):
@@ -151,7 +160,7 @@ def speech_segments(rate: int = RATE, cooldown_s: float = 0.8):
     """Hands-free listening: yields one int16 array per spoken phrase.
 
     Simple energy voice-activity detection: calibrates to the room for 1 s, starts a phrase
-    after 90 ms above the threshold (keeping 300 ms before it), ends it after 600 ms of quiet
+    after 90 ms above the threshold (keeping 300 ms before it), ends it after 800 ms of quiet
     or 6 s. After each phrase is handled, audio that piled up meanwhile (including the
     robot's own servo noise) is thrown away for cooldown_s.
     """
@@ -163,7 +172,7 @@ def speech_segments(rate: int = RATE, cooldown_s: float = 0.8):
 
     with sd.InputStream(samplerate=rate, channels=1, dtype="int16", blocksize=frame) as stream:
         background = float(np.median([level(stream.read(frame)[0]) for _ in range(33)]))
-        threshold = max(250.0, 3.0 * background)
+        threshold = max(150.0, 3.0 * background)
         print(f"Room calibrated: background {background:.0f}, speech threshold {threshold:.0f}")
         pre = collections.deque(maxlen=10)
         while True:
@@ -174,7 +183,7 @@ def speech_segments(rate: int = RATE, cooldown_s: float = 0.8):
                 loud = loud + 1 if level(block) > threshold else 0
             phrase, quiet = list(pre), 0
             pre.clear()
-            while quiet < 20 and len(phrase) < 200:           # until 600 ms quiet, max 6 s
+            while quiet < 27 and len(phrase) < 200:           # until 800 ms quiet, max 6 s
                 block = stream.read(frame)[0][:, 0]
                 phrase.append(block)
                 quiet = quiet + 1 if level(block) <= threshold else 0

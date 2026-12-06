@@ -117,9 +117,12 @@ python laptop_mic.py --esp <esp32-ip>                 # adaptive (default)
 python laptop_mic.py --esp <esp32-ip> --mode edge     # always-edge baseline
 python laptop_mic.py --esp <esp32-ip> --mode cloud    # always-cloud baseline
 python laptop_mic.py --esp <esp32-ip> --type          # type commands instead of speaking
-python laptop_mic.py --esp <esp32-ip> --listen        # hands-free: "Robo, look left" (no key press)
+python laptop_mic.py --esp <esp32-ip> --listen        # hands-free: "Robin, look left" (no key press)
+python laptop_mic.py --esp <esp32-ip> --listen --look # + webcam: follows your face, look-to-talk, "imitate me"
 ```
-Robo **speaks its replies** through the laptop speakers (Windows' built-in voice, offline; `--mute` to silence it). In hands-free mode the microphone pauses while Robo talks, so it never reacts to its own voice.
+Robin **speaks its replies** through the laptop speakers (Windows' built-in voice, offline; `--mute` to silence it). In hands-free mode the microphone keeps listening while Robin talks, but only "stop" can interrupt it, so it never reacts to its own voice. After it answers, a follow-up within 8 s doesn't need the name.
+
+**Vision (`--look`, `gaze.py`):** the laptop webcam runs YuNet, OpenCV's neural face detector (model in `server/models/`). Looking at the robot while you speak counts as addressing it; the head follows the nearest face (ESP32 `/track`, eased on the board; commands and stop always win); "imitate me" / "what am I holding?" send one frame to Gemini (rule R4-cloud-vision, same action whitelist). Test the camera with `python gaze.py`.
 ```powershell
 ```
 The live-demo guide is in [`DEMO.md`](DEMO.md): a 10-minute evaluation talk and a 1-hour showcase.
