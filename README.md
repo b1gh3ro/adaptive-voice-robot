@@ -123,6 +123,8 @@ python laptop_mic.py --esp <esp32-ip> --listen --look # + webcam: follows your f
 Robin **speaks its replies** through the laptop speakers (Windows' built-in voice, offline; `--mute` to silence it). In hands-free mode the microphone keeps listening while Robin talks, but only "stop" can interrupt it, so it never reacts to its own voice. After it answers, a follow-up within 8 s doesn't need the name.
 
 **Vision (`--look`, `gaze.py`):** the laptop webcam runs YuNet, OpenCV's neural face detector (model in `server/models/`). Looking at the robot while you speak counts as addressing it; the head follows the nearest face (ESP32 `/track`, eased on the board; commands and stop always win); "imitate me" / "what am I holding?" send one frame to Gemini (rule R4-cloud-vision, same action whitelist). Test the camera with `python gaze.py`.
+
+<img src="blog/images/robin-face-follow.gif" alt="Robin turning its head to follow a face" width="280">
 ```powershell
 ```
 The live-demo guide is in [`DEMO.md`](DEMO.md): a 10-minute evaluation talk and a 1-hour showcase.
