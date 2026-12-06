@@ -1,73 +1,35 @@
-# 4. Shopping in Koti, and soldering the mic
+# 4. Hardware
 
-## Gujarati Galli
+**Components.** The first online order (₹3,062) covered the core parts. Missing items were bought locally at Gujarati Galli, Koti (Hyderabad).
 
-If you're in Hyderabad and need electronic components, go to **Gujarati Galli in Koti**. Not CTC in Secunderabad, which is mostly computer parts.
+| Component | Source | Purpose |
+|---|---|---|
+| ESP32 DevKit, 2× ESP32-C3 | online order | Main controller (C3 boards unused) |
+| 8× MG90S servos | online order | Head and arms; legs later |
+| SSD1306 OLED 128×64 | online order | Face and status display |
+| 2× INMP441 microphones | online order | On-robot audio (I2S) |
+| XL4015 buck converter | online order | 5 V servo supply |
+| PAM8403 amplifiers | online order | Audio output (unused) |
+| Soldering iron, solder, flux, heat shrink, berg strips, jumper wires | online order | Assembly |
+| INMP441 microphone | Koti | Extra microphone |
+| Female-to-female jumper wires | Koti | Module connections off the breadboard |
+| DC adapter (unlabelled) and panel-mount DC jack | Koti | Power input for the buck converter |
 
-**Bought:**
-- INMP441 microphone
-- Female-to-female jumper wires
-- A DC adapter (unlabelled) and a DC jack
+Not bought: ESP32-S3 (the plain ESP32 is sufficient), a camera and a speaker (out of scope at the time).
 
-<p>
-<img src="images/koti-inmp441-packet.jpg" width="49%" alt="An INMP441 microphone in an anti-static packet with yellow header pins, held over a shop counter, with rainbow jumper wires beside it">
-<img src="images/koti-haul.jpg" width="49%" alt="On a glass shop counter: a black DC adapter with a barrel plug, the INMP441 packet and a bundle of female-to-female jumper wires">
-</p>
-
-*Left: the INMP441, about the size of a coin, with its header pins in the bag. Right: the haul, on the counter.*
-
-The DC jack turned out to be a panel-mount one with solder tabs, not the screw-terminal kind, so it needs soldering too.
-
-<img src="images/dc-jack.jpg" width="360" alt="A panel-mount DC barrel jack with two solder tabs held in fingers, next to the adapter cable">
-
-**Didn't buy, on purpose:**
-- **ESP32-S3**: nicer for ML, but more expensive, and the plain ESP32 does the job
-- **Camera**: out of scope. This is a *voice* project. Stay focused.
-- **Speaker**: none available. The robot will express itself through servo moves and an OLED face for now
-
-## Things I actually understood for the first time
-
-- **The power chain:** adapter → **XL4015 buck converter** (steps the voltage down) → 5 V → servos. The servos should never run off the ESP32's own pin.
-- **Why grounds must be shared:** a signal is a voltage *relative to ground*. If the servo's ground and the ESP32's ground aren't connected, "high" and "low" mean nothing to the servo.
-- **How a DC jack works**, which sounds trivial until you have to wire one.
-
-(The adapter is still unlabelled and unmeasured, so the XL4015 stays in its bag until I have a multimeter and can set it to exactly 5.0 V. A servo-frying incident is not on the risk ladder.)
-
-## The robot design
-
-A **desk robot**, no legs, because see post 1 for my opinion on gait tuning.
-
-```
-        ┌───────────┐
-        │  ◉     ◉  │  ← OLED face (animated eyes, planned)
-        └─────┬─────┘
-              │  ← pan servo: head turns left/right
-   ┌──────────┴──────────┐
-   │                     │══════  ← arm: ice-cream stick on a servo horn
-   │      body box       │
-   └─────────────────────┘
-```
-
-The body is cardboard for now.
-
-## Soldering the mic
-
-Night time. Soldering header pins onto the INMP441, using a breadboard to hold the pins straight (a good trick: push the long ends of the pins into the breadboard, drop the board on top, and everything stays square while you solder).
+![Online order summary](images/parts-order-summary.png)
 
 <p>
-<img src="images/breadboard-solder-trick.jpg" width="49%" alt="The INMP441 sitting on yellow header pins pushed into a breadboard, pins poking through its holes, not yet soldered">
-<img src="images/solder-blob.jpg" width="49%" alt="The same INMP441 after soldering: three neat joints on top, and on the bottom row a large blob spilling onto the silver outer ring plus a trail of solder along the right edge">
+<img src="images/koti-inmp441-packet.jpg" width="49%" alt="INMP441 microphone in its packet">
+<img src="images/koti-haul.jpg" width="49%" alt="DC adapter, INMP441 and jumper wires bought in Koti">
 </p>
 
-*Before and after. Left: pins in the breadboard, board on top, ready. Right: the top three joints are fine. The bottom row is where it went wrong.*
+**Power:** adapter → XL4015 buck converter → 5 V servo rail. Servos are not powered from the ESP32, and the servo ground is shared with the ESP32 ground so the PWM signal has a common reference. The XL4015 stays unused until it can be set to 5.0 V with a multimeter; a 5 V USB charger supplies the rail meanwhile.
 
-Most joints: fine.
+**Design:** a desk robot with a pan servo for the head, servo-driven arms, and an OLED face.
 
-One joint: **a solder blob spilled onto the board's outer ring**, which is ground. A little trail of solder ran along the edge too. You can see both in the right-hand photo: bottom left, and up the right side.
+**Microphone:** the INMP441 header pins were soldered using a breadboard as a jig. One joint spilled solder onto the ground ring and needed rework with desoldering wick, which later damaged the microphone (post 5).
 
-![Holding the INMP441 between two fingers after rework, with the ESP32 and OLED wired up in the background](images/inmp441-solder-joints.jpg)
-*Later, after a round with the desoldering wick (that's the green spool in the background). It's about the size of a fingernail. The tiny silver box in the middle is the actual microphone.*
+![INMP441 before and after soldering](images/solder-blob.jpg)
 
-I didn't know it yet, but that blob was the start of the longest debugging session of the project.
-
-→ [Post 5: RIP INMP441](05-rip-inmp441.md)
+→ [Post 5: Microphone failure](05-rip-inmp441.md)

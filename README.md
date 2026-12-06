@@ -5,11 +5,11 @@
 Final-year major project, B.E. Computer Science & Engineering (Honors), University College of Engineering, Osmania University. Author: **Mohammed Saad**.
 
 <p align="center">
-  <img src="blog/images/robot-moves.gif" height="380" alt="The cardboard robot turning its head on a voice command">
-  <img src="blog/images/robot-cardboard-body.jpg" height="380" alt="The cardboard desk robot: box body, small box head with an OLED face showing what it heard">
+  <img src="blog/images/robin-face-follow.gif" height="380" alt="Robin turning its head to follow a face">
+  <img src="blog/images/robin-current.jpg" height="380" alt="The robot: cardboard body, head with an animated OLED face, two arms">
 </p>
 
-**Jump to:** 🎬 [**Demo guide**](DEMO.md) · [The problem](#the-problem) · [Results so far](#results-so-far) · [What I built](#what-i-built) · [Run it](#run-it-windows-powershell) · [Hardware](#hardware) · 📝 [**Build log**: how this was built, including everything that broke](#build-log)
+**Jump to:** 🎬 [**Demo guide**](DEMO.md) · [The problem](#the-problem) · [Results so far](#results-so-far) · [What I built](#what-i-built) · [Run it](#run-it-windows-powershell) · [Hardware](#hardware) · [**Technical write-up**](#build-log)
 
 ---
 
@@ -128,8 +128,6 @@ python laptop_mic.py --esp <esp32-ip> --listen --look # + webcam: follows your f
 Robin **speaks its replies** through the laptop speakers (Windows' built-in voice, offline; `--mute` to silence it). In hands-free mode the microphone keeps listening while Robin talks, but only "stop" can interrupt it, so it never reacts to its own voice. After it answers, a follow-up within 8 s doesn't need the name.
 
 **Vision (`--look`, `gaze.py`):** the laptop webcam runs YuNet, OpenCV's neural face detector (model in `server/models/`). Looking at the robot while you speak counts as addressing it; the head follows the nearest face (ESP32 `/track`, eased on the board; commands and stop always win); "imitate me" / "what am I holding?" send one frame to Gemini (rule R4-cloud-vision, same action whitelist). Test the camera with `python gaze.py`.
-
-<img src="blog/images/robin-face-follow.gif" alt="Robin turning its head to follow a face" width="280">
 ```powershell
 ```
 The live-demo guide is in [`DEMO.md`](DEMO.md): a 10-minute evaluation talk and a 1-hour showcase.
@@ -177,88 +175,48 @@ ESP32 (38-pin), INMP441 I2S microphone, SSD1306 OLED, MG90S servos, a 5 V supply
 
 <a id="build-log"></a>
 
-## Build log: teaching a cardboard robot when to ask the cloud
+## Technical write-up
 
-*by Mohammed Saad, final-year B.E. CSE (Honors), UCE Osmania University*
+*Mohammed Saad, final-year B.E. CSE (Honors), UCE Osmania University*
 
-This is the messy, honest diary of my final-year major project:
-**Adaptive Edge-Cloud Processing of Voice Commands for Low-Cost Robots.**
-
-The short version: I'm building a small desk robot (an ESP32, a couple of servos and an OLED face) that you talk to. Every voice command can be handled in one of three places: on the robot, on my laptop, or in the cloud. A scheduler decides which one, command by command. And no matter what, **"stop" never waits for the internet.**
-
-The long version is below, including the parts where things caught fire. Figuratively. Mostly.
-
-![The OLED in voice mode: Listening, Sending audio to server, Sorry, try again](blog/images/oled-voice-mode.gif)
+Development record for **Adaptive Edge-Cloud Processing of Voice Commands for Low-Cost Robots**: a desk robot (ESP32, servos, OLED) controlled by voice, where a scheduler decides for each command whether it is handled on the device, on an edge computer or in the cloud, and "stop" is always handled locally.
 
 **Posts**
 
-1. [From "what even is a major project?" to an idea](#post-1)
-2. [Version zero: send everything to the cloud and hope](#post-2)
-3. [Is my final-year project even original?](#post-3)
-4. [Shopping in Koti, and soldering the mic](#post-4)
-5. [RIP INMP441: the microphone that heard nothing (and the AI that heard "stop" anyway)](#post-5)
-6. [Three tiers, one scheduler, and why "don't look left" is a trap](#post-6)
-7. [The edge wakes up: 0.5 seconds vs 10](#post-7)
-8. [When the cloud says no: 504, 404, 503](#post-8)
-9. [It has a body now (and it knows tricks)](#post-9)
-10. [Better listening, and a camera](#post-10)
+1. [Problem and project choice](#post-1)
+2. [Always-cloud baseline](#post-2)
+3. [Related work and gap](#post-3)
+4. [Hardware](#post-4)
+5. [Microphone failure and the noise-hallucination finding](#post-5)
+6. [Scheduler design](#post-6)
+7. [Edge tier: first results](#post-7)
+8. [Cloud failures and fallback](#post-8)
+9. [Body and routines](#post-9)
+10. [Listening and vision](#post-10)
 
 ---
 
 <a id="post-1"></a>
 
-### 1. From "what even is a major project?" to an idea
+### 1. Problem and project choice
 
-Confession: when this started, my honest first question was *"what even is a major project?"* Not the topic, the *format*. How do OU major projects actually work? Team, guide, synopsis, reviews, a report, a viva at the end. Okay. Got it. Now: **what do I build?**
+**Problem.** Cloud-based voice control adds seconds of latency and fails without a network. That is unacceptable for urgent commands such as "stop". A microcontroller alone can only recognise a few keywords.
 
-I wanted something with real computer-science depth. Not a website with a model glued to it, and not something that falls apart the moment someone asks *"so what did **you** do?"*
+**Rejected alternatives:** an LLM "agent OS" (the model does the work, little original CS), ESP32 predictive maintenance (threshold alerts, too simple), a walking quadruped (gait control too risky for the first phase).
 
-#### Ideas that didn't make it
+**Three processing tiers:**
 
-| Idea | Why it died |
-|---|---|
-| **AgentOS**, an "AI operating system" | The more I looked at it, the more it felt like a gimmick: a nice wrapper around Gemini, with Gemini doing all the work. |
-| **ESP32 predictive maintenance** | Sensors → threshold → alert. Too simple, not enough CS. |
-| **A walking quadruped** | Fun, but gait tuning is a research project of its own. Too risky with a deadline. |
-
-#### What I already had on my desk
-
-Funny how the parts drawer decides things. I'd bought a pile of hardware for a robot build that never happened: **8 MG90S servos**, **INMP441 microphones**, an **SSD1306 OLED**, and a plain **ESP32**.
-
-![Online order summary: berg strips, soldering iron, flux, solder, heat shrink, jumper wires, XL4015, ESP32, OLED, 8 MG90S servos, 2 ESP32-C3 boards, PAM8403 amplifiers and 2 INMP441 mics, total Rs 3,062](blog/images/parts-order-summary.png)
-*The order that started it all: ₹3,062. Eight servos for ₹980, bought for a robot that never got built.*
-
-Servos + mic + screen + Wi-Fi chip… that's a robot you can *talk* to.
-
-#### The actual idea
-
-Most "talk to your robot" demos work like this: microphone → internet → a big model in a data centre → back over the internet → robot moves. It looks magical in a video. But say **"stop"**, and your robot has to:
-
-1. record you,
-2. upload the audio,
-3. wait in a queue behind everyone else on the planet,
-4. get an answer back,
-5. *then* stop.
-
-If the Wi-Fi hiccups, the robot just… keeps going.
-
-The opposite extreme isn't great either. A microcontroller can run a tiny keyword model, which is instant and offline but knows maybe ten words. Ask it to "dance for me" and you get a blank stare.
-
-So there are three places a voice command could be handled:
-
-| Tier | Speed | Smarts | Needs internet |
+| Tier | Latency | Capability | Network |
 |---|---|---|---|
-| **Device** (ESP32) | Instant | ~10 keywords | No |
-| **Edge** (my laptop) | Fast | Real speech-to-text + a grammar | No |
-| **Cloud** (Gemini) | Slow, unpredictable | Understands almost anything | Yes |
+| Device (ESP32) | lowest | ~10 keywords | not needed |
+| Edge (laptop) | low | speech-to-text + command grammar | not needed |
+| Cloud (Gemini) | high, variable | open-ended language | required |
 
-None of them is right for *every* command. So the project became:
+**Contribution:** a scheduler that selects the tier per command from confidence, network state and urgency, with "stop" always handled locally.
 
-> **A scheduler that picks the tier for each voice command, based on confidence, network and urgency. And "stop" is always handled locally. Always.**
+**Hardware available:** 8× MG90S servos, INMP441 MEMS microphones, SSD1306 OLED, ESP32.
 
-Title: *Adaptive Edge-Cloud Processing of Voice Commands for Low-Cost Robots.* Very serious. The robot will be made of cardboard.
-
-→ [Post 2: Version zero](#post-2)
+→ [Post 2: Always-cloud baseline](#post-2)
 
 [↑ Back to build log contents](#build-log)
 
@@ -266,81 +224,26 @@ Title: *Adaptive Edge-Cloud Processing of Voice Commands for Low-Cost Robots.* V
 
 <a id="post-2"></a>
 
-### 2. Version zero: send everything to the cloud and hope
+### 2. Always-cloud baseline
 
-Before building anything clever, I built the "everyone else does it this way" version. Partly as a baseline to beat, partly because I wanted *something* moving on my desk.
+**Setup.** ESP32 web server driving two servos (head pan, arm) and an OLED; a FastAPI server forwards audio to Gemini 2.5 Flash, which returns JSON (`transcript`, `actions`, `reply`). Actions are restricted to 8 names (`stop`, `center`, `look_left`, `look_right`, `raise_arm`, `lower_arm`, `wave`, `nod`); `clean()` discards anything else.
 
-#### The setup
+**Integration issues resolved:**
+- PowerShell environment syntax (`$env:MOCK="1"`, not `MOCK=1`); environment variables are per terminal.
+- The server must run in Windows, not WSL, to be reachable from the ESP32; on this laptop `127.0.0.1:8000` is answered by another service, so the LAN IP is used.
+- A floating BOOT button triggered recordings in a loop (fixed later with debouncing).
+- Laptop-microphone and serial text modes were added as alternative inputs.
 
-- **ESP32** running a small web server
-- **MG90S servos**: one turns the head, one swings an arm
-- **SSD1306 OLED** showing what the robot heard
-- A **FastAPI** server on my laptop that forwards the audio to **Gemini 2.5 Flash** and asks for JSON back: a transcript, a list of actions, and a short reply
+![Silent recordings sent to the cloud in a loop](blog/images/silent-audio-loop.png)
 
-The robot knows exactly 8 actions: `stop`, `center`, `look_left`, `look_right`, `raise_arm`, `lower_arm`, `wave`, `nod`. Gemini has to pick from that list, and a `clean()` function throws away anything else. **Never trust model output.** That rule pays for itself in post 5.
+**Latency.** First end-to-end command: ~7,000 ms. Disabling Gemini's thinking and making the server non-blocking reduced it to ~1,800 ms.
 
-#### Every mistake I made getting it running
+![Heard 'wave your hand', 7065 ms](blog/images/first-success-7-seconds.png)
+![After the fixes: 1781 ms and 1714 ms](blog/images/after-fix-1-8-seconds.png)
 
-Debugging stories are the most honest part of any project, so here's my full list:
+**Day log (`latency_log.csv`, 240 requests):** 194 failed because the API key was not set, 3 returned 503, 2 had no network, 41 succeeded. Successful requests: median 3.4 s, worst 45.6 s.
 
-- **`MOCK=1` doesn't work in PowerShell.** That's bash syntax. PowerShell wants `$env:MOCK="1"`.
-
-![PowerShell: MOCK=1 is not recognized as the name of a cmdlet, function, script file or operable program](blog/images/powershell-mock-error.png)
-*Mistake number one.*
-
-- **I ran the server in WSL by accident.** WSL has its own network, so the ESP32 couldn't reach it. Moved it to plain PowerShell.
-- **`ip a` in WSL gave me the wrong IP.** The real one comes from `ipconfig` on Windows.
-- **The ArduinoJson library wasn't installed.** Compile error; installed it from the Library Manager.
-
-- **The BOOT button kept pressing itself.** The ESP32 sent silent audio to the server in an endless loop: `peak level 0`, send it anyway, get "Sorry, try again" back, repeat. (I fixed it properly later; see post 5.)
-
-![Serial Monitor: Recorded 32000 samples, peak level 0, HTTP 200, transcript empty, Sorry try again, then Listening again on its own](blog/images/silent-audio-loop.png)
-*Nobody pressed anything. Nobody said anything. The ESP32 recorded silence and sent it to the cloud anyway, over and over.*
-
-- **Old logs from a previous robot sketch** were still printing in the Serial Monitor and confused me for a good while.
-
-![Serial Monitor: Running in AP-only mode, AP Created IP 192.168.4.1, mDNS responder started http://sesame-robot.local, then Wi-Fi failed](blog/images/old-sketch-logs.png)
-*"sesame-robot.local"? That's not my code. These lines were left over from the robot sketch that used to live on the board.*
-- **My mic was with my brother.** So I added a **laptop-mic mode** (the laptop records, the ESP32 just moves) and a **text mode** (type commands in the Serial Monitor). Both turned out to be really useful later.
-- **A mysterious 404:** on my laptop, `127.0.0.1:8000` is answered by *something else* (probably WSL). Using the laptop's Wi-Fi IP fixed it.
-
-And then: **"wave your hand"** → Gemini → `['wave']` → ESP32 → the arm waved. First success. 🎉
-
-#### The first real number: 7 seconds
-
-Each command took **about 7,000 ms**. Seven seconds to wave.
-
-![Terminal: Laptop-mic mode, peak level 22245, Heard 'wave your hand' -> actions ['wave'] (7065 ms), Sent to ESP32, Total 7243 ms](blog/images/first-success-7-seconds.png)
-*The first time it worked end to end. Note the timing: 7,065 ms for Gemini alone. (The 404 traceback above it is the mystery from post 5.)*
-
-Two changes brought it down:
-
-1. **Turning off Gemini's "thinking".** For a task like *pick one of 8 actions*, the model doesn't need to reason through it.
-2. **Making the server handle requests concurrently**, instead of blocking.
-
-The result was **about 1,800 ms, roughly 4× faster.** Nice! And still way too slow for "stop".
-
-![Terminal: Heard 'Look left.' -> actions ['look_left'] (1781 ms), Total 1883 ms; Heard 'Look right' -> actions ['look_right'] (1714 ms), Total 1798 ms](blog/images/after-fix-1-8-seconds.png)
-*After the two fixes: 1,781 ms and 1,714 ms. Better. Still nearly two seconds for a robot to look sideways.*
-
-That's the moment the project stopped being a vague idea and became a real argument.
-
-#### What the log says over the whole day
-
-The server logged every cloud request to `latency_log.csv`: **240 rows**.
-
-| What happened | Count |
-|---|---|
-| ❌ Failed because **I hadn't set the API key** | **194** |
-| ❌ Google said 503 (overloaded) | 3 |
-| ❌ No internet (DNS failed) | 2 |
-| ✅ Actually worked | 41 |
-
-Yes, 194. PowerShell environment variables only live as long as that terminal window, and I kept opening new ones.
-
-Of the 41 that worked, the median was **3.4 s** and the worst was **45.6 s**. On a good run the cloud does ~1.8 s. On a bad one, the robot could finish its shift and go home before it stops.
-
-→ [Post 3: Is this even original?](#post-3)
+→ [Post 3: Related work](#post-3)
 
 [↑ Back to build log contents](#build-log)
 
@@ -348,47 +251,21 @@ Of the 41 that worked, the median was **3.4 s** and the worst was **45.6 s**. On
 
 <a id="post-3"></a>
 
-### 3. Is my final-year project even original?
+### 3. Related work and gap
 
-Every student gets this afternoon at some point. Mine went like this.
+| Work | What it does | Difference |
+|---|---|---|
+| DDNN (ICDCS 2017) | Splits a network across device, edge and cloud with early exit | Image classification, not voice-controlled robots |
+| ASTA (arXiv 2512.12769) | Voice control from a Jetson; routes only the LLM step between edge and cloud based on CPU load, temperature and latency | Two tiers, decision on device health, no microcontroller, no safety rule |
+| Willow | Open-source ESP32 voice assistant | User selects local or cloud manually |
 
-#### Doubt 1: "Has this been done already?"
+**Gap:** automatic selection across three tiers, including a microcontroller, decided by the content of the command, with a safety guarantee.
 
-Kind of, which was both reassuring and annoying to find out.
+**Feasibility:** a small keyword model on an ESP32 is estimated at 90–150 ms (not yet measured) against ~1,800 ms for the cloud. Whisper `base.en` runs on the laptop CPU in ~0.5 s (post 7).
 
-- **DDNN** (Harvard, ICDCS 2017) splits a neural network across device, edge and cloud, and exits early when it's confident. Very close in spirit, but it's about image classification, not voice-controlled robots.
-- **ASTA** (2025, arXiv 2512.12769) controls IoT devices by voice from a Jetson board. Speech recognition always runs locally; only the LLM step is routed between edge and cloud, and the decision is based on **device health** (CPU load, temperature, network latency), not on what was said. **Two** paths, no microcontroller, no safety rule.
-- **Willow**, an open-source ESP32 voice assistant, lets *you* pick local or cloud mode. **Manually.**
+**Milestones:** (1) always-cloud control, done; (2) edge tier and rule-based scheduler, done; (3) evaluation against baselines, in progress; (4) device tier, planned; (5) learned scheduler (contextual bandit), planned.
 
-So the pieces exist. What I couldn't find was this combination: **automatic** choice across **three** tiers, **including a microcontroller**, with a **safety guarantee** in the scheduler. That's my gap, and now I can say so with references instead of vibes.
-
-#### Doubt 2: "If it made sense, someone would've done it"
-
-This one is sneaky, because it sounds like humility. But by that logic nobody would ever build anything. Most useful work is a new *combination* of known pieces, applied to a specific setting with specific constraints. Mine: cheap hardware, unreliable networks, and a command ("stop") that can't wait. Done.
-
-#### Doubt 3: "Can an ESP32 really beat the cloud?"
-
-For simple keyword spotting, yes, by a lot. My **estimate** for a small keyword model on a plain ESP32 is roughly **90–150 ms**, against the ~1,800 ms I'd measured for the cloud on a *good* day. I haven't measured the device tier myself yet (see post 5 for why), so that stays an estimate until I do.
-
-#### Doubt 4: "Is my laptop too slow for the edge tier?"
-
-It's an i9. Small Whisper models run fine on a CPU. (Spoiler from post 7: ~0.5 s per command.)
-
-#### Doubt 5: "Isn't this ECE, not CS?"
-
-The hardware is the **testbed**. The contribution is the **scheduling policy**: deciding, under uncertainty, where computation should happen. Then evaluating it fairly against baselines. That's distributed systems, ML and software engineering. The servos are just how you *see* the decision.
-
-#### What I did about the risk
-
-I set up a **risk ladder**: a list of milestones where each step is already a passable project, so nothing later can sink the whole thing.
-
-1. Always-cloud voice control works ✅
-2. Edge tier + rule-based scheduler works ✅
-3. Evaluation against three baselines (in progress)
-4. Device tier on the ESP32 (planned)
-5. A learning scheduler, a contextual bandit (after the first evaluation)
-
-→ [Post 4: Shopping in Koti and soldering the mic](#post-4)
+→ [Post 4: Hardware](#post-4)
 
 [↑ Back to build log contents](#build-log)
 
@@ -396,79 +273,41 @@ I set up a **risk ladder**: a list of milestones where each step is already a pa
 
 <a id="post-4"></a>
 
-### 4. Shopping in Koti, and soldering the mic
+### 4. Hardware
 
-#### Gujarati Galli
+**Components.** The first online order (₹3,062) covered the core parts. Missing items were bought locally at Gujarati Galli, Koti (Hyderabad).
 
-If you're in Hyderabad and need electronic components, go to **Gujarati Galli in Koti**. Not CTC in Secunderabad, which is mostly computer parts.
+| Component | Source | Purpose |
+|---|---|---|
+| ESP32 DevKit, 2× ESP32-C3 | online order | Main controller (C3 boards unused) |
+| 8× MG90S servos | online order | Head and arms; legs later |
+| SSD1306 OLED 128×64 | online order | Face and status display |
+| 2× INMP441 microphones | online order | On-robot audio (I2S) |
+| XL4015 buck converter | online order | 5 V servo supply |
+| PAM8403 amplifiers | online order | Audio output (unused) |
+| Soldering iron, solder, flux, heat shrink, berg strips, jumper wires | online order | Assembly |
+| INMP441 microphone | Koti | Extra microphone |
+| Female-to-female jumper wires | Koti | Module connections off the breadboard |
+| DC adapter (unlabelled) and panel-mount DC jack | Koti | Power input for the buck converter |
 
-**Bought:**
-- INMP441 microphone
-- Female-to-female jumper wires
-- A DC adapter (unlabelled) and a DC jack
+Not bought: ESP32-S3 (the plain ESP32 is sufficient), a camera and a speaker (out of scope at the time).
 
-<p>
-<img src="blog/images/koti-inmp441-packet.jpg" width="49%" alt="An INMP441 microphone in an anti-static packet with yellow header pins, held over a shop counter, with rainbow jumper wires beside it">
-<img src="blog/images/koti-haul.jpg" width="49%" alt="On a glass shop counter: a black DC adapter with a barrel plug, the INMP441 packet and a bundle of female-to-female jumper wires">
-</p>
-
-*Left: the INMP441, about the size of a coin, with its header pins in the bag. Right: the haul, on the counter.*
-
-The DC jack turned out to be a panel-mount one with solder tabs, not the screw-terminal kind, so it needs soldering too.
-
-<img src="blog/images/dc-jack.jpg" width="360" alt="A panel-mount DC barrel jack with two solder tabs held in fingers, next to the adapter cable">
-
-**Didn't buy, on purpose:**
-- **ESP32-S3**: nicer for ML, but more expensive, and the plain ESP32 does the job
-- **Camera**: out of scope. This is a *voice* project. Stay focused.
-- **Speaker**: none available. The robot will express itself through servo moves and an OLED face for now
-
-#### Things I actually understood for the first time
-
-- **The power chain:** adapter → **XL4015 buck converter** (steps the voltage down) → 5 V → servos. The servos should never run off the ESP32's own pin.
-- **Why grounds must be shared:** a signal is a voltage *relative to ground*. If the servo's ground and the ESP32's ground aren't connected, "high" and "low" mean nothing to the servo.
-- **How a DC jack works**, which sounds trivial until you have to wire one.
-
-(The adapter is still unlabelled and unmeasured, so the XL4015 stays in its bag until I have a multimeter and can set it to exactly 5.0 V. A servo-frying incident is not on the risk ladder.)
-
-#### The robot design
-
-A **desk robot**, no legs, because see post 1 for my opinion on gait tuning.
-
-```
-        ┌───────────┐
-        │  ◉     ◉  │  ← OLED face (animated eyes, planned)
-        └─────┬─────┘
-              │  ← pan servo: head turns left/right
-   ┌──────────┴──────────┐
-   │                     │══════  ← arm: ice-cream stick on a servo horn
-   │      body box       │
-   └─────────────────────┘
-```
-
-The body is cardboard for now.
-
-#### Soldering the mic
-
-Night time. Soldering header pins onto the INMP441, using a breadboard to hold the pins straight (a good trick: push the long ends of the pins into the breadboard, drop the board on top, and everything stays square while you solder).
+![Online order summary](blog/images/parts-order-summary.png)
 
 <p>
-<img src="blog/images/breadboard-solder-trick.jpg" width="49%" alt="The INMP441 sitting on yellow header pins pushed into a breadboard, pins poking through its holes, not yet soldered">
-<img src="blog/images/solder-blob.jpg" width="49%" alt="The same INMP441 after soldering: three neat joints on top, and on the bottom row a large blob spilling onto the silver outer ring plus a trail of solder along the right edge">
+<img src="blog/images/koti-inmp441-packet.jpg" width="49%" alt="INMP441 microphone in its packet">
+<img src="blog/images/koti-haul.jpg" width="49%" alt="DC adapter, INMP441 and jumper wires bought in Koti">
 </p>
 
-*Before and after. Left: pins in the breadboard, board on top, ready. Right: the top three joints are fine. The bottom row is where it went wrong.*
+**Power:** adapter → XL4015 buck converter → 5 V servo rail. Servos are not powered from the ESP32, and the servo ground is shared with the ESP32 ground so the PWM signal has a common reference. The XL4015 stays unused until it can be set to 5.0 V with a multimeter; a 5 V USB charger supplies the rail meanwhile.
 
-Most joints: fine.
+**Design:** a desk robot with a pan servo for the head, servo-driven arms, and an OLED face.
 
-One joint: **a solder blob spilled onto the board's outer ring**, which is ground. A little trail of solder ran along the edge too. You can see both in the right-hand photo: bottom left, and up the right side.
+**Microphone:** the INMP441 header pins were soldered using a breadboard as a jig. One joint spilled solder onto the ground ring and needed rework with desoldering wick, which later damaged the microphone (post 5).
 
-![Holding the INMP441 between two fingers after rework, with the ESP32 and OLED wired up in the background](blog/images/inmp441-solder-joints.jpg)
-*Later, after a round with the desoldering wick (that's the green spool in the background). It's about the size of a fingernail. The tiny silver box in the middle is the actual microphone.*
+![INMP441 before and after soldering](blog/images/solder-blob.jpg)
 
-I didn't know it yet, but that blob was the start of the longest debugging session of the project.
-
-→ [Post 5: RIP INMP441](#post-5)
+→ [Post 5: Microphone failure](#post-5)
 
 [↑ Back to build log contents](#build-log)
 
@@ -476,121 +315,36 @@ I didn't know it yet, but that blob was the start of the longest debugging sessi
 
 <a id="post-5"></a>
 
-### 5. RIP INMP441: the microphone that heard nothing (and the AI that heard "stop" anyway)
+### 5. Microphone failure and the noise-hallucination finding
 
-This is my favourite post, because it starts as a soldering mistake and ends as the strongest argument for my whole project.
+**Wiring:** VDD→3V3, GND→GND, L/R→GND (left channel), WS→GPIO25, SCK→GPIO26, SD→GPIO33.
 
-```
-INMP441   ESP32
-VDD   →   3V3
-GND   →   GND
-L/R   →   GND   (left channel)
-WS    →   GPIO 25
-SCK   →   GPIO 26
-SD    →   GPIO 33
-```
+**Firmware changes for voice mode:**
+- 80 ms button debounce.
+- `mck_io_num = I2S_PIN_NO_CHANGE`, so the I2S driver does not drive a clock on GPIO0 (the BOOT/talk button).
+- A silent-microphone check, so dead audio is never sent to the server.
+- Without a multimeter, `short_check.ino` uses the ESP32's internal pull-ups to test for shorts.
 
-![Close-up of the ESP32's pin header with jumper wires plugged into G25, G26 and G33](blog/images/esp32-mic-pins.jpg)
-*The microphone's three signal wires on G25, G26 and G33. The pin labels are tiny; I checked them about five times.*
+**Diagnosis.** Recordings sounded like static. Analysis of the WAV files:
+- 99.9% of the energy was at 3–10 Hz (breath and air pressure, not sound).
+- 5,198 samples were clipped.
+- Speech was present at ~9× the noise in the audible band.
 
-#### Step 1: cleaning up the joints, with no multimeter
+![Raw recording clipping; filtered recording with speech; later recording with no signal](blog/images/mic-recordings-analysis.png)
 
-From a close-up photo, one joint was covered in strands of desoldering wick, and there was a smeared ring of solder near another pin. Shorts were very possible.
+A DC blocker and a 2nd-order Butterworth 120 Hz high-pass filter were added to the firmware, which removed the clipping. Subsequent recordings had no speech energy, and a >300 Hz energy test showed no response to music or finger snaps. **Conclusion:** the MEMS element was damaged by heat or flux during rework. Replacements are on order; the laptop microphone is used meanwhile.
 
-![Close-up of the INMP441 after rework: six solder joints, one fuzzy with wick strands, and solder smeared around the outer ground ring](blog/images/inmp441-joints-closeup.jpg)
-*The patient. Top right: a joint wearing a fuzzy coat of desoldering wick. Bottom left and right: solder smeared along the outer ring, which is ground.*
+**Finding.** Given pure noise from the faulty microphone, Gemini returned the commands "stop" and "nod", which nobody said.
 
-I didn't have a multimeter. So I wrote **`short_check.ino`**: it uses the ESP32's own pins with their **internal pull-up resistors** to check whether two lines are connected to each other or to ground.
+![Gemini returning transcript "stop" for static](blog/images/gemini-heard-stop.png)
 
-Confession: I was confident in my joints, so I skipped running it and went straight to testing the mic. (Spoiler: in the end, the problem wasn't a short.)
+This motivates rule R2 (no action without detected speech) and filtering all model output through `clean()`. A second lesson: peak level alone is misleading, because breath raises it; measure energy in the speech band.
 
-**Lesson:** a microcontroller can stand in as a basic short-circuit tester. Not as good as a multimeter, but miles better than squinting.
+**Servo power:** a separate rail fed by a 5 V charger with a shared ground and a 1000 µF capacitor. The arm rest angle was moved from 0° to 15° to stop the servo stalling against its end stop.
 
-#### Step 2: turning voice mode back on
+![Servo power rail](blog/images/servo-power-rail.jpg)
 
-Voice mode (press BOOT, talk) had been switched off with the very professional `if (false && ...)`. Now I turned it back on properly:
-
-- an **80 ms debounce** on the button, so electrical noise can't count as a press
-- `mck_io_num = I2S_PIN_NO_CHANGE`, so the microphone driver can't output a clock signal on **GPIO0**, which *is* the BOOT pin. That's a trap worth avoiding when the same pin is your talk button.
-- a **silent-mic check**, so dead audio never gets sent to the cloud
-
-![The OLED showing Ready! Press BOOT and speak](blog/images/oled-ready.jpg)
-*Ready and waiting. (The photo was taken upside down; the OLED really is the right way up.)*
-
-![The OLED cycling through Listening, Sending audio to server, and Sorry, try again (cloud)](blog/images/oled-voice-mode.gif)
-*Voice mode working end to end: press BOOT → "Listening… Speak now" → "Sending audio to server" → "Sorry, try again". The pipeline was fine. The mic wasn't.*
-
-#### Step 3: the static mystery
-
-Every recording sounded like static. And yet, when I sent those recordings to Gemini…
-
-**Gemini "heard" "stop" and "nod".** Nobody had said either.
-
-![Serial Monitor: peak level 32767, then Gemini returns transcript stop, actions stop, reply Stopping now!](blog/images/gemini-heard-stop.png)
-*The receipts. The recording is pure static (peak level maxed out at 32,767), and Gemini confidently replies `"transcript":"stop"`, `"Stopping now!"`. I said neither "stop" nor "nod".*
-
-I tried the obvious things first: swapped the I2S channel, and took the mic **off the breadboard** onto its own jumper wires (breadboard strips can short a module's pin rows). Still static.
-
-![The INMP441 held between fingers with female jumper wires pushed straight onto its pins; the labels SD, VDD and GND are visible](blog/images/mic-on-jumpers.jpg)
-*Off the breadboard, jumpers straight onto the pins. You can read SD, VDD and GND on the board. Ruling things out one at a time.*
-
-So I stopped guessing and **analysed the WAV in Python**:
-
-- **99.9% of the energy was between 3 and 10 Hz.** That's far below hearing: breath and air-pressure changes, not sound.
-- **5,198 samples were clipped**, maxed out by that rumble.
-- My voice *was* there, about **9× above the noise** in the audible band, but buried under the low-frequency junk.
-
-![Three waveform plots: the raw recording slamming into the clipping limit; the same clip with sub-120 Hz removed showing small speech bursts; a later recording that is completely flat](blog/images/mic-recordings-analysis.png)
-*The whole story in three plots, made from the actual WAV files. Top: slow swings hit the clipping limit. Middle: filter them out and there's my voice, small but present. Bottom: a recording after the fix, from about 20 cm away, with nothing in it at all.*
-
-#### Step 4: filtering it
-
-I added a **DC blocker** and a **120 Hz Butterworth high-pass filter** to the ESP32 firmware, and verified the filter in simulation first. The clipping disappeared. 🎉
-
-Then the next recordings came out completely flat: a noise floor, and **no speech energy at all**.
-
-To be sure, I wrote a test sketch that measures only energy **above 300 Hz**, where speech lives. I played music at it and snapped my fingers next to it. Nothing.
-
-#### Verdict
-
-The mic was damaged by heat or flux during all that rework. It still reacted to **air pressure** (breath), but not to **sound**.
-
-Ordered two replacements and a multimeter: **₹728**. With shipping, they'll arrive *after* my evaluation. Classic. Until then, the laptop mic stands in, and the firmware is ready for the new mic with the filter and silent-mic check already in.
-
-#### Two lessons worth the ₹728
-
-**1. A "peak level" number can fool you.** My first test showed a nice big peak when I talked… because **breath moves the number too**. Measure the frequency band you actually care about.
-
-![Serial Monitor printing peak values: 127833 and 113122 when making noise, settling to about 4000 to 5000 in silence](blog/images/peak-test-fooled-me.png)
-*"It works!", I said, looking at this. 127,833 when I made noise, about 4,000 in silence. It was mostly measuring my breath.*
-
-**2. A cloud model will confidently hallucinate commands from noise.**
-
-That second one matters. I asked Gemini to find robot commands in some audio, and it *really* wanted to help, so it found some. In silence. Imagine noise turning into "raise arm" while there's a coffee mug next to the robot.
-
-So the scheduler got a rule whose only job is to **check that someone actually spoke before doing anything** (R2), and `clean()` filters everything any model says. A dead mic gave me the best evidence for why those rules exist.
-
-#### Meanwhile: servos, and a 404
-
-Same night, smaller wins:
-
-- Built a little **power rail** (V, G, signal), fed by a **5 V USB phone charger** instead of the ESP32
-- **Buzzing servos fixed**, with two fixes at once: the charger's ground is now tied to the ESP32's ground (without a shared ground the signal means nothing to the servo), and the arm rests at 15° instead of 0°, where it was pushing against its own end stop. Peace restored.
-- Tested every movement straight from a browser: `http://<esp32-ip>/do?a=wave`
-
-![A small perfboard power rail with header pins, servo wires plugged in, next to a tin of soldering flux](blog/images/servo-power-rail.jpg)
-*The servo power rail: perfboard, header pins, and a USB cable sacrificed for the cause. The flux tin is a cameo.*
-
-Under the hood, that URL goes `web.on("/do")` → `handleDo()` → `doAction("wave")`. The action names have to match **exactly** on the server and in the firmware, or nothing happens. (Ask me how I know.)
-
-One more mini-mystery: `laptop_mic.py` kept getting **HTTP 404**, even though the ESP32 talked to the same server just fine.
-
-![Terminal: laptop_mic.py prints good peak levels, then Server problem: HTTP Error 404: Not Found, four times](blog/images/laptop-mic-404.png)
-*The mic was fine (peaks around 18,000). The audio just never reached my server.*
-
-The script was sending to `127.0.0.1:8000`, and on my laptop something else (most likely WSL) was answering on that address. My real server was listening on the laptop's network IP, which is what the ESP32 used all along. Pointing the script at `192.168.1.4:8000` fixed it instantly.
-
-→ [Post 6: Three tiers, one scheduler](#post-6)
+→ [Post 6: Scheduler design](#post-6)
 
 [↑ Back to build log contents](#build-log)
 
@@ -598,11 +352,7 @@ The script was sending to `127.0.0.1:8000`, and on my laptop something else (mos
 
 <a id="post-6"></a>
 
-### 6. Three tiers, one scheduler, and why "don't look left" is a trap
-
-*4 Dec 2026*
-
-Time for the actual idea. Here's the pipeline:
+### 6. Scheduler design
 
 ```
 mic ──audio──▶ EDGE (laptop): faster-whisper → text → keyword grammar
@@ -616,54 +366,30 @@ mic ──audio──▶ EDGE (laptop): faster-whisper → text → keyword gram
          ESP32 /do ──▶ servos + OLED (shows which tier answered)
 ```
 
-The device tier (keyword spotting on the ESP32 itself) is **planned, not built**. It needs a working microphone, see the previous post. I'd rather tell you that than pretend.
+The device tier is planned (it needs a working microphone).
 
-#### The rules (scheduler v1)
+**Rules (scheduler v1, `scheduler.py`, no I/O, unit-tested), in priority order:**
 
-I kept the scheduler as plain hand-written rules in `scheduler.py`, with no network code, no model code and no I/O. That means I can unit-test it and put it on a slide. In priority order:
-
-| Rule | When | What happens |
+| Rule | Condition | Action |
 |---|---|---|
-| **R1 Safety** | "stop", "halt", "wait", "freeze" or "enough" appears **anywhere** | `stop`, right now, at the edge. Even at low confidence. |
-| **R2 No speech** | Empty transcript, or Whisper thinks nobody spoke | Do nothing. (Hello, Gemini-hearing-"stop"-in-noise.) |
-| **R3 Edge** | The grammar understands **every** word, confidence ≥ 0.55, and there's no negation | Act at the edge. Fast. |
-| **R4 Cloud** | Unknown words, negation, or low confidence | Ask Gemini |
-| **R5 Offline** | None of the above, and no internet | Do nothing, and say so. Never guess. |
+| R1 Safety | "stop", "halt", "wait", "freeze" or "enough" anywhere | `stop` at the edge, at any confidence |
+| R2 No speech | Empty transcript or high no-speech probability | Nothing |
+| R3 Edge | Every word covered by the grammar, confidence ≥ 0.55, no negation | Act at the edge |
+| R4 Cloud | Unknown words, negation or low confidence | Gemini |
+| R5 Offline | Otherwise, with no network | Nothing; the reply says so |
 
-25 unit tests, all passing. I'm smugger about that than I should be.
+**Grammar.** Each action is a regular expression, e.g. `(look|turn|face|go|head) [to] [the|your] left`. After matching, every remaining word must be a filler word ("please", "robot", "now"); otherwise the command is not understood and goes to R4.
 
-#### How does "look to the left" become `look_left`?
+**Naive baseline vs scheduler:**
 
-The edge doesn't store fixed sentences. It has a small **keyword grammar**, a list of regular expressions. The `look_left` one is roughly:
-
-```
-(look | turn | face | go | head) + [to] + [the | your] + left
-```
-
-So "look left", "turn left", "look to the left" and "face your left" all match. Then comes the important bit: after removing the matched words, **every leftover word must be filler** ("please", "robot", "hey", "now"…).
-
-- "please look left, robot" → leftovers are all filler → **understood**, the edge acts
-- "look left quickly three times" → "three" and "times" aren't filler → **not understood**, so it goes to the cloud
-
-That second check is what makes the scheduler work.
-
-#### The trap
-
-I ran some phrases through the grammar in two modes: **edge-only** (a naive baseline that runs whatever the grammar finds) and **adaptive** (my scheduler).
-
-| You say | Edge-only does | Adaptive does |
+| Command | Edge-only | Adaptive |
 |---|---|---|
-| "say goodbye" | nothing | → cloud |
-| "glance left" | nothing | → cloud |
-| "wave twice" | waves **once** | → cloud |
-| "look left then right" | looks left **only** | → cloud |
-| **"do not look left"** | **looks left** 🙃 | → cloud (negation detected) |
+| "say goodbye" | nothing | cloud |
+| "wave twice" | waves once | cloud |
+| "look left then right" | looks left only | cloud |
+| "do not look left" | **looks left** | cloud (negation) |
 
-Read that last row again. A naive keyword matcher sees "look left", ignores the "do not", and does **the exact opposite** of what you asked.
-
-That's the whole argument for a scheduler in one example. The edge is fast but literal. The cloud is smart but slow. You need something that knows **when the edge is out of its depth**.
-
-→ [Post 7: The edge wakes up](#post-7)
+→ [Post 7: Edge tier results](#post-7)
 
 [↑ Back to build log contents](#build-log)
 
@@ -671,58 +397,23 @@ That's the whole argument for a scheduler in one example. The edge is fast but l
 
 <a id="post-7"></a>
 
-### 7. The edge wakes up: 0.5 seconds vs 10
+### 7. Edge tier: first results
 
-*4 Dec 2026, evening*
+**Model:** Whisper `base.en` (~74 M parameters, English) via faster-whisper (CTranslate2), int8 on the laptop CPU. Load time 1.6 s.
 
-Until tonight, the edge tier was code plus unit tests, but it had never run with the real model. Tonight it did.
+A PyAV incompatibility in faster-whisper's WAV loader did not affect the server, which passes audio as a NumPy array.
 
-#### What's Whisper, quickly
-
-**Whisper** is OpenAI's speech-to-text model. It's **not** an LLM in the chatbot sense: it does exactly one job, turning audio into text. I'm running:
-
-- `base.en`: about **74 million parameters**, English only (Gemini is in the hundreds of billions)
-- through **faster-whisper**, a quicker engine for the same model
-- in **int8**, with the weights squeezed to 8-bit so it's fast on a laptop CPU
-
-So the edge tier is Whisper doing the listening plus my grammar doing the understanding.
-
-#### Installing it (a tiny war)
-
-`pip install faster-whisper` went fine. Then my first test crashed:
-
-```
-TypeError: open() got an unexpected keyword argument 'metadata_errors'
-```
-
-It turned out the newest version of the audio library (PyAV) doesn't get along with faster-whisper's WAV loader. Before panicking, I checked how my server feeds it audio: as a **numpy array**, not a file. That path never touches PyAV. Crisis cancelled. Sometimes the best fix is noticing you don't need one.
-
-#### First real run
-
-Server up, model loaded in 1.6 s, and `/health` finally said `"edge_ready": true`. Then I spoke to it:
-
-| I said | Tier | Rule | Server time |
+| Command | Tier | Rule | Server time |
 |---|---|---|---|
-| "Look to the left." | **EDGE** | R3 confident | **741 ms** |
-| "Dance for me" | **CLOUD** | R4 unknown words | 10,481 ms |
-| "Stop." | **EDGE** | R1 safety | **523 ms** |
+| "Look to the left." | Edge | R3 | 741 ms |
+| "Dance for me" | Cloud | R4 unknown words | 10,481 ms |
+| "Stop." | Edge | R1 | 523 ms |
 
-![ESP32 in hand, wired to an OLED that reads: Heard (laptop) "Dance for me"](blog/images/oled-dance-for-me.jpg)
-*The OLED showing what it heard, and from where: `Heard (laptop) "Dance for me"`.*
+![OLED showing Heard (laptop) "Dance for me"](blog/images/oled-dance-for-me.jpg)
 
-The servo turned. The OLED showed which tier answered. I may have said "LET'S GO" out loud to an empty room.
+**Escalation example:** "dance for me" was once transcribed as "Thanks for me." (confidence 0.54). The scheduler escalated it; the cloud receives the original audio, not the transcript, and returned `wave, nod`.
 
-**About half a second at the edge, ten seconds in the cloud.** And "stop" never left my laptop.
-
-(The cloud *did* get "dance for me" right, though: it picked `wave`, which is the closest thing my robot has to dance moves.)
-
-#### A nice accident
-
-On one take, Whisper misheard "dance for me" as **"Thanks for me."** with low confidence (0.54). The scheduler saw both the low confidence and the unknown words, and sent it to the cloud. The cloud gets the **original audio**, not Whisper's transcript, so it heard me properly and came back with `wave, nod`.
-
-That's the design working as intended: when the edge isn't sure, it doesn't guess, it escalates.
-
-→ [Post 8: When the cloud says no](#post-8)
+→ [Post 8: Cloud failures](#post-8)
 
 [↑ Back to build log contents](#build-log)
 
@@ -730,56 +421,22 @@ That's the design working as intended: when the edge isn't sure, it doesn't gues
 
 <a id="post-8"></a>
 
-### 8. When the cloud says no: 504, 404, 503
+### 8. Cloud failures and fallback
 
-*4 Dec 2026, about 9:40 pm*
+From `decision_log.csv`, 4 Dec, 21:36–21:44:
 
-Right after the edge started working, the cloud decided it had had enough. Here's the play-by-play, straight from `decision_log.csv`:
-
-| Time | What I tried | Google said |
+| Time | Model | Result |
 |---|---|---|
-| 21:36 | Gemini 2.5 Flash | ✅ worked (7.9 s) |
-| 21:36–21:39 | same | ❌ **504 DEADLINE_EXCEEDED**, 3 in a row |
-| 21:41–21:43 | switched to a "faster" Lite model | ❌ **404**: *"no longer available to new users"* 💀 |
-| 21:44 | switched to the model the error suggested | ❌ **503**: *"experiencing high demand"* |
-| 21:44 | same, again | ✅ worked (5.5 s) |
-| 21:44 | same, again | ❌ 503 |
+| 21:36 | Gemini 2.5 Flash | OK (7.9 s) |
+| 21:36–21:39 | same | 504 DEADLINE_EXCEEDED ×3 |
+| 21:41–21:43 | Flash-Lite | 404 (retired for new users) |
+| 21:44 | suggested replacement | 503, OK (5.5 s), 503 |
 
-#### "Is it my free quota?"
+503 means the service is overloaded; quota exhaustion is 429. On every failure the robot took no action and displayed "Cloud failed: say it simply", while edge commands and "stop" continued to work.
 
-That was my first thought. It isn't. Running out of quota gives a different error: **429 RESOURCE_EXHAUSTED**. I haven't had one of those. A **503** means the model is overloaded for everyone. My requests were simply among the ones getting turned away.
+**Fallback added:** `ask_cloud()` tries a second model on 503/504/429/404 and stops immediately on 400/401/403. The answering model is logged.
 
-Lesson: **read the actual error code** before blaming yourself. (Or Google. Read it before blaming anyone.)
-
-#### The part I'm actually proud of
-
-Every time the cloud failed, the robot **did nothing**. The OLED showed *"Cloud failed: say it simply"*, and the servos stayed put.
-
-It didn't guess. It didn't half-do the command. And through all of it:
-
-- "look left" kept working (edge)
-- "stop" kept working (edge, R1)
-
-In other words, the exact situation the project is about happened to me live on a Friday night. The cloud became slow and unreliable, and the parts that matter kept working because they never depended on it.
-
-If anyone at my evaluation asks *"why not just send everything to the cloud?"*, I now have a log file to show them.
-
-#### What's next (before Monday)
-
-- [ ] **Retry and fall back** to a second cloud model when Google says 503 or 504, and log which model answered
-- [ ] Record a proper dataset (simple / safety / complex / noise phrases) and run `evaluate.py` across all three modes: always-edge, always-cloud and adaptive
-- [ ] Charts: latency by mode, accuracy by category, false actions on noise, stop latency
-- [ ] A demo video: one edge command, one cloud command, and "stop"
-- [x] Build the cardboard body (yes, really, cardboard)
-
-#### And after Monday
-
-- The **device tier**, once the new INMP441s arrive and I've learned to solder like a functioning adult
-- **Scheduler v2**: replace the hand-written thresholds with a **contextual bandit** that learns from `decision_log.csv` which tier to pick
-
-More soon. Probably at an unreasonable hour.
-
-→ [Post 9: It has a body now](#post-9)
+→ [Post 9: Body and routines](#post-9)
 
 [↑ Back to build log contents](#build-log)
 
@@ -787,62 +444,24 @@ More soon. Probably at an unreasonable hour.
 
 <a id="post-9"></a>
 
-### 9. It has a body now (and it knows tricks)
+### 9. Body and routines
 
-*5 Dec 2026, well past midnight*
+**Body:** 15 cardboard pieces (body 15 × 12 × 10 cm, head 7 × 5 × 4 cm), OLED mounted on the face, back panel hinged for access. Servos are centred (`/do?a=center`) before the horns are fitted.
 
-Until tonight, my "robot" was an ESP32, a breadboard and two servos lying on a desk. It worked, but nobody looks at a breadboard and says *aww*.
+![The cardboard robot](blog/images/robot-cardboard-body.jpg)
 
-So: cardboard.
+**Routines.** The firmware executes a comma-separated action list in order (`/do?a=look_left,wave,...`), so routines are defined in the edge grammar without firmware changes:
 
-![The finished cardboard robot: a box body with a smaller box head on top, the OLED face showing what it heard](blog/images/robot-cardboard-body.jpg)
+| Command | Sequence |
+|---|---|
+| "dance" | look left → wave → look right → wave → nod → centre |
+| "shake your head" | left → right → left → right → centre |
+| "celebrate" / "party" | arm up → nod → wave → arm down |
+| "spin your arm" | alternating arm swings |
 
-#### The raw material
-One big shipping box. The face I used was **85 × 50 cm**, which is enough for about four robots. I drew everything with a pencil and a ruler, then cut out **15 pieces**:
+Routines run at the edge and work offline; negated forms ("don't dance") still go to the cloud. "nod" is a pan wiggle until a tilt servo is added.
 
-| Part | Pieces | Size (cm) |
-|---|---|---|
-| Body top and bottom | 2 | 15 × 12 |
-| Body front and back | 2 | 15 × 10 |
-| Body sides | 2 | 11 × 10 |
-| Head front, back, top, bottom | 4 | 7 × 5 |
-| Head sides | 2 | 4 × 5 |
-| Arm strips (glued double) | 2 | 7 × 1.5 |
-
-#### Things I got wrong, in order
-1. **Used the lid as the front.** Both are 15 cm wide, but the lid is 12 tall and the front is 10. Nothing lined up. Swapped them; everything lined up.
-2. **"Why are the sides 11 and not 12?"** Because the box is 12 deep, but the front and back each eat about 0.5 cm of cardboard thickness. 0.5 + 11 + 0.5 = 12. Cardboard has thickness. Who knew. (Everyone. Everyone knew.)
-3. **The arm was too long.** At 9 cm it would've hit the table every time it hung down. Trimmed it to 7.
-
-#### Things that went right
-- **Tracing beats measuring.** For the servo holes, I stood the servo on the cardboard and traced around its bottom. A perfect fit, first try. The only rule: the servo's shaft is at one *end*, not the middle, so the **shaft** goes over the centre mark, not the servo.
-- **The face.** I'd planned a neat window cut out for the OLED glass. Instead I poked the header pins through a hole and mounted the screen on the *outside*, blue board and all. It looks like a little screen bolted onto a face, which honestly suits it.
-- **Centre first, then horns.** Before fitting the horns, I sent `/do?a=center` so both servos sat at their middle positions, then pushed the horns on: forward for the head, down for the arm. That's the difference between "look left" looking left and looking at the ceiling.
-- **A back door.** The back panel is taped on one side only, so it swings open like a door, with a notch at the bottom for the cables. Demo-day repairs take seconds, not surgery.
-
-#### Then I taught it tricks
-Here's my favourite design decision so far. The firmware already runs a **list** of actions in order:
-
-```
-/do?a=look_left,wave,look_right,wave,nod,center
-```
-
-So a "trick" doesn't need new firmware. It's just a sequence of moves the robot already knows, added to the **edge grammar**:
-
-| Say | It does | Face says |
-|---|---|---|
-| "dance" | look left → wave → look right → wave → nod → centre | *Let's dance!* |
-| "shake your head" | left → right → left → right → centre | *Nope!* |
-| "celebrate" / "party" | arm up → nod → wave → arm down | *Woohoo!* |
-| "spin your arm" / "do the windmill" | full arm swings ×3 | *Wheee!* |
-
-Because they're in the grammar, the tricks run **at the edge**: instant, and they work with the Wi-Fi off. And because of rule R4, "**don't** dance" still goes to the cloud instead of making it dance. The negation check doesn't care how fun the command is.
-
-One honest footnote: "nod" is currently a quick left-right wiggle of the head, because there's no tilt servo yet. A real nod needs a third servo on GPIO 27, which is already on the list.
-
-Next: the boring-but-important part. A proper dataset and an evaluation of all three modes before Monday.
-
-→ [Post 10: Better listening, and a camera](#post-10)
+→ [Post 10: Listening and vision](#post-10)
 
 [↑ Back to build log contents](#build-log)
 
@@ -850,54 +469,28 @@ Next: the boring-but-important part. A proper dataset and an evaluation of all t
 
 <a id="post-10"></a>
 
-### 10. Better listening, and a camera
+### 10. Listening and vision
 
-*6–7 Dec 2026*
+**Wake word.** The robot was renamed Robin. Greetings before the name are skipped, and names that are not everyday words are accepted anywhere in the sentence; "robot" is accepted only at the start or end. Common mishearings ("Robbie", "Robyn") are accepted.
 
-This post covers the changes made the day before the review: the robot was renamed, hands-free listening was rebuilt, and the laptop webcam was added for face following, look-to-talk and imitation.
+**Listening:**
+- Audio capture runs on its own thread and never pauses.
+- Replies are spoken on a separate thread; while the robot is talking only "stop" is accepted.
+- Threshold max(150, 3 × background); a phrase ends after 800 ms of quiet.
+- For 8 s after a reply, the name is not required.
 
-![Robin turning its head to follow a face](blog/images/robin-face-follow.gif)
+**Vision** (laptop webcam; on-robot camera planned). Face detection uses YuNet, OpenCV's CNN face detector (230 KB model, 30+ fps on CPU), which replaced Haar cascades because they flickered on turned faces.
 
-#### Renamed to Robin
-"Hello, Robo, dance." was ignored, because the name was only accepted at the start or end of a sentence, and "Hello" came first. Two changes:
-- Greetings before the name ("hello", "hey", "okay") are skipped.
-- A name that isn't an everyday word is accepted anywhere in the sentence. "Robot" is still only accepted at the start or end, so "the robot is cool" is not treated as a command.
+![Robin following a face](blog/images/robin-face-follow.gif)
 
-The robot was then renamed **Robin**. Whisper heard it as "Robbie", "Robyn" and "robbing", so those are accepted as well.
-
-#### Listening
-Problems found while testing:
-- Anything said while the server was working or the robot was talking was lost, because the microphone was paused.
-- Quiet speech did not start a recording.
-- A short pause split "Robin… dance" into two phrases.
-
-Changes:
-- The microphone runs on its own thread and never stops.
-- Replies are spoken on a separate thread, so the robot listens while it talks. Anything heard while it is talking is ignored unless it is "stop", so it can be interrupted but does not react to its own voice.
-- The speech threshold went from 250 to 150, and a phrase now ends after 800 ms of quiet instead of 600 ms.
-- After the robot answers, the next phrase within 8 seconds does not need the name.
-
-#### Vision
-The laptop webcam stands in for an on-robot camera, the same way the laptop microphone stands in for the broken INMP441.
-
-The first version used OpenCV's Haar cascades (Viola–Jones). Detection flickered and lost faces that were slightly turned. It was replaced with **YuNet**, a small neural face detector included with OpenCV (a 230 KB model, 30+ frames per second on the CPU). YuNet also returns the positions of the eyes and nose.
-
-Three features use it:
-
-| Feature | How it works |
+| Feature | Method |
 |---|---|
-| Look-to-talk | If the nose is centred between the eyes, the person is facing the camera. If a close face (within about 1.5 m) was facing it while a phrase was spoken, the phrase counts as addressed, without the name. |
-| Face following | The nearest face's horizontal position is converted to a head angle and sent to a new ESP32 endpoint, `/track`. The laptop filters it (median of 5, 4° dead zone); the ESP32 moves the servo towards it in small steps so it glides. Tracking pauses during actions and for 5 s after "stop". |
-| "Imitate me" | Copying a pose needs more than face detection, so a new scheduler rule, R4-cloud-vision, sends one camera frame and the request to Gemini. The answer goes through the same action whitelist as every other cloud answer, and "stop" is never sent to the cloud. |
+| Look-to-talk | Nose centred between the eyes = facing the camera; a close face (≲1.5 m) facing it during a phrase counts as addressed |
+| Face following | Face position → head angle (median of 5, 4° dead zone) → ESP32 `/track`; the firmware eases the servo; paused during actions and for 5 s after "stop" |
+| Imitation | Rule R4-cloud-vision sends one frame and the request to Gemini; output filtered by `clean()`; "stop" never sent to the cloud |
 
-The YuNet model file is in `server/models/`, and `python gaze.py` opens a camera test window.
+**Tests:** 84 scheduler tests (6 for vision), all passing.
 
-#### Tests
-84 scheduler tests now pass, including 6 for the vision rule. The cloud fallback tests are unchanged.
-
-#### Limitations
-- The camera is on the laptop, not the robot, so face following is only accurate when the laptop sits directly behind the robot.
-- Imitation is from a single frame, not continuous. Continuous imitation needs a pose-keypoint model (MediaPipe or YOLO-pose) and is planned.
-- Look-to-talk can be triggered by people who look at the robot while talking to each other.
+**Limitations:** the camera is not on the robot, so following is accurate only with the laptop directly behind it; imitation uses a single frame; look-to-talk can be triggered by people looking at the robot while talking to each other.
 
 [↑ Back to build log contents](#build-log)
