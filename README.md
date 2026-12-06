@@ -218,7 +218,7 @@ Development record for **Adaptive Edge-Cloud Processing of Voice Commands for Lo
 
 → [Post 2: Always-cloud baseline](#post-2)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -245,7 +245,7 @@ Development record for **Adaptive Edge-Cloud Processing of Voice Commands for Lo
 
 → [Post 3: Related work](#post-3)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -267,7 +267,7 @@ Development record for **Adaptive Edge-Cloud Processing of Voice Commands for Lo
 
 → [Post 4: Hardware](#post-4)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -309,7 +309,7 @@ Not bought: ESP32-S3 (the plain ESP32 is sufficient), a camera and a speaker (ou
 
 → [Post 5: Microphone failure](#post-5)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -346,7 +346,7 @@ This motivates rule R2 (no action without detected speech) and filtering all mod
 
 → [Post 6: Scheduler design](#post-6)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -391,7 +391,7 @@ The device tier is planned (it needs a working microphone).
 
 → [Post 7: Edge tier results](#post-7)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -415,7 +415,7 @@ A PyAV incompatibility in faster-whisper's WAV loader did not affect the server,
 
 → [Post 8: Cloud failures](#post-8)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -438,7 +438,7 @@ From `decision_log.csv`, 4 Dec, 21:36–21:44:
 
 → [Post 9: Body and routines](#post-9)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -463,7 +463,7 @@ Routines run at the edge and work offline; negated forms ("don't dance") still g
 
 → [Post 10: Listening and vision](#post-10)
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)
 
 ---
 
@@ -493,4 +493,4 @@ Routines run at the edge and work offline; negated forms ("don't dance") still g
 
 **Limitations:** the camera is not on the robot, so following is accurate only with the laptop directly behind it; imitation uses a single frame; look-to-talk can be triggered by people looking at the robot while talking to each other.
 
-[↑ Back to build log contents](#build-log)
+[↑ Back to contents](#build-log)

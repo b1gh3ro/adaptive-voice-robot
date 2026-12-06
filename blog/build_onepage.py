@@ -50,7 +50,7 @@ def convert(post: Path) -> tuple[str, str]:
             )
             line = fix_images(line)
         out.append(line)
-    out += ["", "[↑ Back to build log contents](#build-log)"]
+    out += ["", "[↑ Back to contents](#build-log)"]
     return title, "\n".join(out).rstrip()
 
 
