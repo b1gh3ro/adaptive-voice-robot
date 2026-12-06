@@ -52,3 +52,5 @@ Because they're in the grammar, the tricks run **at the edge**: instant, and the
 One honest footnote: "nod" is currently a quick left-right wiggle of the head, because there's no tilt servo yet. A real nod needs a third servo on GPIO 27, which is already on the list.
 
 Next: the boring-but-important part. A proper dataset and an evaluation of all three modes before Monday.
+
+→ [Post 10: Better listening, and a camera](10-listening-and-vision.md)

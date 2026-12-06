@@ -60,6 +60,8 @@ Live measurements from `server/decision_log.csv` (laptop i9, faster-whisper `bas
 - **Safety finding:** on audio from a faulty microphone (pure noise), the cloud model "transcribed" the commands **"stop"** and **"nod"**, which nobody said. Rule R2 and output whitelisting exist because of this.
 - **Naive-baseline failure:** an always-edge keyword matcher executes `look_left` for "**do not** look left". The adaptive scheduler detects the negation and escalates.
 
+Across 330 logged commands (4–5 Dec): median server latency **1.0 s** at the edge (64 commands), **4.1 s** through the cloud (114), and **0.48 s** for "stop" (8). 11 cloud calls failed; in each case the robot did nothing.
+
 A full evaluation (accuracy per command category, false actions on noise, latency distributions) against **always-edge** and **always-cloud** baselines is in progress with `server/evaluate.py`.
 
 ## What I built
@@ -72,6 +74,8 @@ A full evaluation (accuracy per command category, false actions on noise, latenc
 | **Cloud integration** | Gemini with a full robot briefing (body limits, routines, chatter rules, Hindi/Telugu), structured JSON output, thinking disabled (about 4× lower latency), per-model timeouts, automatic fallback to a second model on 503/504/429/404 |
 | **Scheduling policy** | Rule-based tier selection with a hard safety guarantee; pure-function design, unit-tested (rules, tricks and cloud fallback) |
 | **Backend** | Async FastAPI service, per-request decision logging for evaluation |
+| **Hands-free client** | Energy-based voice activity detection on a capture thread that never pauses; replies spoken on a separate thread; only "stop" accepted while the robot talks; wake word "Robin" with greetings and common mishearings; 8 s follow-up without the name |
+| **Vision** | YuNet face detection on the laptop webcam: look-to-talk (head angle from eye and nose positions), face following (ESP32 `/track`, servo eased on the board), "imitate me" via one camera frame to Gemini (rule R4-cloud-vision) |
 | **Hardware** | Separate servo power rail with shared ground and bulk capacitance; an ESP32 used as a short-circuit tester when no multimeter was available |
 
 ## Tricks (edge tier, offline, no firmware change)
@@ -94,8 +98,9 @@ Negation still escalates ("**don't** dance" goes to the cloud), and "stop" is st
 | Device | ESP32 on-device keyword spotting | Planned (replacement microphone on order) |
 | Edge | faster-whisper `base.en` + keyword grammar | ✅ Working |
 | Cloud | Gemini via `google-genai` | ✅ Working |
+| Vision | YuNet on the laptop webcam: look-to-talk, face following, single-frame imitation | ✅ Working (on-robot camera planned) |
 
-**Next:** a full three-baseline evaluation; the device tier; **scheduler v2**, a contextual bandit that learns tier selection from the decision logs.
+**Next:** a full three-baseline evaluation; the device tier; continuous pose imitation; **scheduler v2**, a contextual bandit that learns tier selection from the decision logs.
 
 ---
 
@@ -162,6 +167,7 @@ ESP32 (38-pin), INMP441 I2S microphone, SSD1306 OLED, MG90S servos, a 5 V supply
 - The device tier is not implemented yet.
 - Scheduler v1 thresholds are hand-tuned.
 - The keyword grammar is English-only, so other languages always go to the cloud.
+- The camera is the laptop webcam, so face following is only accurate with the laptop directly behind the robot. Imitation uses a single frame.
 - Very short single-word commands ("wave") are sometimes misheard by Whisper `base.en`; the scheduler then escalates to the cloud, which is correct but slower.
 
 ---
@@ -195,6 +201,7 @@ The long version is below, including the parts where things caught fire. Figurat
 7. [The edge wakes up: 0.5 seconds vs 10](#post-7)
 8. [When the cloud says no: 504, 404, 503](#post-8)
 9. [It has a body now (and it knows tricks)](#post-9)
+10. [Better listening, and a camera](#post-10)
 
 ---
 
@@ -834,5 +841,63 @@ Because they're in the grammar, the tricks run **at the edge**: instant, and the
 One honest footnote: "nod" is currently a quick left-right wiggle of the head, because there's no tilt servo yet. A real nod needs a third servo on GPIO 27, which is already on the list.
 
 Next: the boring-but-important part. A proper dataset and an evaluation of all three modes before Monday.
+
+→ [Post 10: Better listening, and a camera](#post-10)
+
+[↑ Back to build log contents](#build-log)
+
+---
+
+<a id="post-10"></a>
+
+### 10. Better listening, and a camera
+
+*6–7 Dec 2026*
+
+This post covers the changes made the day before the review: the robot was renamed, hands-free listening was rebuilt, and the laptop webcam was added for face following, look-to-talk and imitation.
+
+![Robin turning its head to follow a face](blog/images/robin-face-follow.gif)
+
+#### Renamed to Robin
+"Hello, Robo, dance." was ignored, because the name was only accepted at the start or end of a sentence, and "Hello" came first. Two changes:
+- Greetings before the name ("hello", "hey", "okay") are skipped.
+- A name that isn't an everyday word is accepted anywhere in the sentence. "Robot" is still only accepted at the start or end, so "the robot is cool" is not treated as a command.
+
+The robot was then renamed **Robin**. Whisper heard it as "Robbie", "Robyn" and "robbing", so those are accepted as well.
+
+#### Listening
+Problems found while testing:
+- Anything said while the server was working or the robot was talking was lost, because the microphone was paused.
+- Quiet speech did not start a recording.
+- A short pause split "Robin… dance" into two phrases.
+
+Changes:
+- The microphone runs on its own thread and never stops.
+- Replies are spoken on a separate thread, so the robot listens while it talks. Anything heard while it is talking is ignored unless it is "stop", so it can be interrupted but does not react to its own voice.
+- The speech threshold went from 250 to 150, and a phrase now ends after 800 ms of quiet instead of 600 ms.
+- After the robot answers, the next phrase within 8 seconds does not need the name.
+
+#### Vision
+The laptop webcam stands in for an on-robot camera, the same way the laptop microphone stands in for the broken INMP441.
+
+The first version used OpenCV's Haar cascades (Viola–Jones). Detection flickered and lost faces that were slightly turned. It was replaced with **YuNet**, a small neural face detector included with OpenCV (a 230 KB model, 30+ frames per second on the CPU). YuNet also returns the positions of the eyes and nose.
+
+Three features use it:
+
+| Feature | How it works |
+|---|---|
+| Look-to-talk | If the nose is centred between the eyes, the person is facing the camera. If a close face (within about 1.5 m) was facing it while a phrase was spoken, the phrase counts as addressed, without the name. |
+| Face following | The nearest face's horizontal position is converted to a head angle and sent to a new ESP32 endpoint, `/track`. The laptop filters it (median of 5, 4° dead zone); the ESP32 moves the servo towards it in small steps so it glides. Tracking pauses during actions and for 5 s after "stop". |
+| "Imitate me" | Copying a pose needs more than face detection, so a new scheduler rule, R4-cloud-vision, sends one camera frame and the request to Gemini. The answer goes through the same action whitelist as every other cloud answer, and "stop" is never sent to the cloud. |
+
+The YuNet model file is in `server/models/`, and `python gaze.py` opens a camera test window.
+
+#### Tests
+84 scheduler tests now pass, including 6 for the vision rule. The cloud fallback tests are unchanged.
+
+#### Limitations
+- The camera is on the laptop, not the robot, so face following is only accurate when the laptop sits directly behind the robot.
+- Imitation is from a single frame, not continuous. Continuous imitation needs a pose-keypoint model (MediaPipe or YOLO-pose) and is planned.
+- Look-to-talk can be triggered by people who look at the robot while talking to each other.
 
 [↑ Back to build log contents](#build-log)
