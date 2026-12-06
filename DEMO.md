@@ -62,12 +62,12 @@ Sprinkle these in. They all run on Robin's own quick brain, so they're instant a
 | **Nap time** | Just talk for a minute without commanding it | Its eyes droop and its head tilts: it's dozing. *"I bore it too."* Any command wakes it up |
 | **The finale** | *"Robin, celebrate!"* | Both arms up, two-handed wave, happy eyes |
 
-Two more with the camera on (`--look`; these use vision, and "imitate me" uses the internet):
+With the camera on (`--look`; "imitate me" needs the internet):
 
 | Moment | You do | Robin does |
 |---|---|---|
-| **It's watching you** | Walk slowly across in front of it | Its head and eyes follow you. *"It's very nosy."* |
-| **Copycat** | Raise one arm: *"Robin, imitate me."* | Raises its arm on the same side, like a mirror |
+| Face following | Walk slowly across in front of it | Head and eyes follow you |
+| Imitation | Raise one arm and say "Robin, imitate me" | Raises the arm on the same side |
 
 **Comedy rules:** let the robot do the punchline: say the command, then wait for the movement **before** you speak. Keep a straight face; the robot is funnier when you treat it seriously. And if Robin misunderstands something, own it: *"See? Even robots get nervous in front of judges."*
 
@@ -335,18 +335,18 @@ Follow **run-order steps 1–5** (section 3), then add:
 7. **[TYPE → "ruko"]**: stop. *"Hindi and Telugu stop words too; the cloud also understands Hinglish."*
 
 ### E. Hands-free and vision (0:33–0:41)
-Start **window 5** (`--listen --look`). *Stay quiet for one second while it calibrates.*
-1. **"Robin, look to the left."**: acts.
-2. Talk to the audience normally, looking at them: the terminal shows `(ignored, not addressed: ...)`. *"It hears us, but we weren't talking to it, so no action and no cloud call."*
-3. **"Robin."** (wide eyes, *Yes?*) … **"wave your hand."**
-4. **Follow-up:** right after it answers, say "**now dance**" without the name. *"Like a conversation: for 8 seconds after it answers, it knows you're still talking to it."*
-5. **Barge-in:** "Robin, tell me a joke" … while it's still talking, "**stop!**" *"It listens while it talks, but only 'stop' can interrupt it, so it never reacts to its own voice."*
-6. **Face following:** walk slowly from one side of the robot to the other. The head and the eyes follow you. *"A neural face detector, YuNet, runs on the laptop camera; the robot glides its head towards the nearest face."*
-7. **Look-to-talk:** look straight at the robot and say "**wave your hand**" with no name. Terminal: `(you were looking at me)`. Then look away at the audience and say it again: ignored. *"Looking at it is the same as saying its name."*
-8. **"Robin, imitate me"** with your right hand raised: it raises the arm on the same side, like a mirror (`CLOUD R4-cloud-vision`). *"Copying needs understanding, so the scheduler sends one camera frame to the cloud. The answer still goes through the same safety filter."* Also try **"Robin, what am I holding?"** with a pen or bottle.
-9. **Invite someone from the audience** to try "Robin, dance for me", or "imitate me". People remember the moment they talked to it.
+Start **window 5** (`--listen --look`). Stay quiet for one second while it calibrates.
+1. "Robin, look to the left." It acts.
+2. Talk to the audience while looking at them. The terminal shows `(ignored, not addressed: ...)`: no action, no cloud call.
+3. "Robin." (OLED shows *Yes?*), then "wave your hand."
+4. Follow-up: right after it answers, say "now dance" without the name. For 8 s after a reply the name isn't needed.
+5. Barge-in: "Robin, tell me a joke", then "stop" while it is still talking. Only "stop" is accepted while it speaks.
+6. Face following: walk slowly from one side to the other. The head and eyes follow (YuNet face detector on the laptop camera).
+7. Look-to-talk: look at the robot and say "wave your hand" without the name. Terminal: `(you were looking at me)`. Look away and say it again: ignored.
+8. "Robin, imitate me" with your right hand raised: it raises the arm on the same side (`CLOUD R4-cloud-vision`, one camera frame sent to the cloud, same action filter). Also: "Robin, what am I holding?"
+9. Let someone from the audience try it.
 
-Be upfront: *"The camera is the laptop's webcam for now, the same way the laptop microphone stands in for the robot's. An on-robot camera is planned."*
+Note for the panel: the camera is the laptop webcam for now; an on-robot camera is planned.
 
 **Stop window 5 (Ctrl+C) before you carry on**, or it will react whenever you say its name or look at it.
 
@@ -362,7 +362,7 @@ Be upfront: *"The camera is the laptop's webcam for now, the same way the laptop
 | Only typing works, no voice | Check the mic isn't muted and the peak level is in the thousands. | — |
 | `Camera not available, look-to-talk off` or a black camera view | Close other apps using the camera; open the shutter / press the camera key. Carry on without `--look`: the name still works. | — |
 | Head turns **away** from people | Restart window 5 with `--flip`. | — |
-| Head twitches or chases the audience | Restart window 5 with `--no-follow`. Look-to-talk still works. | *"In a crowd it doesn't know who to look at, which is a real research problem: attention."* |
+| Head twitches or chases the audience | Restart window 5 with `--no-follow`. Look-to-talk still works. | — |
 | Judges chatting while looking at it trigger it | Restart window 5 without `--look`. | — |
 | No internet at all at the venue | Skip steps 1–2, 6 and 8. Run steps 11–14 as the main point: *"No internet here, which is the best demonstration of the edge."* Last resort: restart the server with `$env:MOCK="1"` **and say out loud that the cloud is simulated.** | — |
 
@@ -400,7 +400,7 @@ Each scenario is a short story: a situation, what you do, what the robot does, a
 | 9 | **"Same command, three systems"**: the latency comparison | Say "wave your hand" in CLOUD, EDGE and ADAPTIVE | ~2–10 s vs ~0.5–1 s vs ~0.5–1 s | Adaptive matches the edge's speed and the cloud's understanding |
 | 10 | **"Party mode"**: a fun closer | "dance for me", "celebrate", "spin your arm" | Routines, happy eyes | New behaviours are just grammar rows, with no firmware change |
 | 11 | **"Hands-free, by name"**: talk to it like a person, no key press | `python laptop_mic.py --esp $ESP --listen`. Say "**Robin, look left**"; then "look right" *without* the name (ignored); then "Robin" alone (wide eyes, *Yes?*) followed by "wave your hand"; then just "**stop**" | Acts only when addressed by name. Chatter is ignored without a cloud call, but **stop works without the name** | Natural interaction, with safety still first. Use it in a *quiet* room; keep the Enter-key windows as backup |
-| 14 | **"It sees you"** | `--listen --look`. Walk past it; look at it and say "wave" without the name; say "Robin, imitate me" with an arm up | Head follows your face; acts on a look instead of the name; copies your pose like a mirror | Vision makes it natural to talk to, and the safety rules still apply |
+| 14 | **Vision** | `--listen --look`. Walk past it; look at it and say "wave" without the name; say "Robin, imitate me" with an arm up | Head follows your face; acts on a look instead of the name; copies your pose | Addressing by looking; the safety rules still apply |
 | 13 | **"Robin matches your mood"** | ADAPTIVE: "I'm so happy!", then "I'm feeling tired today", "I'm bored", "thank you Robin" | Happy routine (*Yay! Me too!*), a gentle nod (*Aww, I'm here for you*), a dance, nod + wave (*Thank you!*): all at the edge, instantly | It has a personality, and it still costs nothing. "I'm happy, now stop" still stops |
 | 12 | **"Loud room"**: the mic can't cope | `python laptop_mic.py --esp $ESP --type`, then type the same commands | Same scheduler, no Whisper | The pipeline isn't tied to one input method (accessibility) |
 
