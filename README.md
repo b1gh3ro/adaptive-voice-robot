@@ -8,6 +8,7 @@ Final-year major project, B.E. Computer Science & Engineering (Honors), Universi
   <img src="blog/images/robin-face-follow.gif" height="380" alt="Robin turning its head to follow a face">
   <img src="blog/images/robin-current.jpg" height="380" alt="The robot: cardboard body, head with an animated OLED face, two arms">
 </p>
+<p align="center"><a href="blog/videos/robin-face-follow.mp4">Full video (with sound)</a></p>
 
 **Jump to:** 🎬 [**Demo guide**](DEMO.md) · [The problem](#the-problem) · [Results so far](#results-so-far) · [What I built](#what-i-built) · [Run it](#run-it-windows-powershell) · [Hardware](#hardware) · [**Technical write-up**](#build-log)
 
