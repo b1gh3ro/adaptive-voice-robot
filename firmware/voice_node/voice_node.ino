@@ -1,6 +1,7 @@
 /*
  * Voice node firmware - MVP (adaptive edge-cloud; the server picks the tier)
- * Major Project: Adaptive Edge-Cloud Processing of Voice Commands for Low-Cost Robots
+ * Major Project: Self-Improving Low-Cost Quadruped Robot with Reinforcement-Learned Locomotion and Adaptive Edge–Cloud Voice Intelligence
+ * (Phase 1: voice node on the prototype robot)
  *
  * Flow: press BOOT button -> record 2 s of audio from INMP441 ->
  *       POST raw audio to the FastAPI server -> receive JSON actions ->

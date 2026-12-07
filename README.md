@@ -1,6 +1,6 @@
-# Adaptive Edge-Cloud Voice Control for Low-Cost Robots
+# Self-Improving Low-Cost Quadruped Robot with Reinforcement-Learned Locomotion and Adaptive Edge–Cloud Voice Intelligence
 
-**A scheduler that decides, for every spoken command, whether it runs on the microcontroller, a local edge server or the cloud, and guarantees that "stop" never waits for the network.**
+A low-cost 8-DOF quadruped (ESP32, hobby servos) that walks with reinforcement-learned gaits, understands speech and improves from its own experience. **Phase 1, built and in this repository:** the voice intelligence, a scheduler that decides for every spoken command whether it runs on the microcontroller, a local edge server or the cloud, and guarantees that "stop" never waits for the network. The quadruped platform is in fabrication; locomotion, memory and self-improvement are the next phases.
 
 Final-year major project, B.E. Computer Science & Engineering (Honors), University College of Engineering, Osmania University. Author: **Mohammed Saad**.
 
@@ -180,7 +180,7 @@ ESP32 (38-pin), INMP441 I2S microphone, SSD1306 OLED, MG90S servos, a 5 V supply
 
 *Mohammed Saad, final-year B.E. CSE (Honors), UCE Osmania University*
 
-Development record for **Adaptive Edge-Cloud Processing of Voice Commands for Low-Cost Robots**: a desk robot (ESP32, servos, OLED) controlled by voice, where a scheduler decides for each command whether it is handled on the device, on an edge computer or in the cloud, and "stop" is always handled locally.
+Development record for **Self-Improving Low-Cost Quadruped Robot with Reinforcement-Learned Locomotion and Adaptive Edge–Cloud Voice Intelligence**. These posts cover Phase 1, the voice intelligence: a desk robot (ESP32, servos, OLED) controlled by voice, where a scheduler decides for each command whether it is handled on the device, on an edge computer or in the cloud, and "stop" is always handled locally.
 
 **Posts**
 

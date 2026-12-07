@@ -178,7 +178,7 @@ $host.UI.RawUI.WindowTitle = "TYPE / TOOLS"; python laptop_mic.py --esp $ESP --t
 
 ### 0:00–1:00 · The problem
 
-> Good morning. This is my final-year project: *Adaptive Edge-Cloud Processing of Voice Commands for Low-Cost Robots.*
+> Good morning. This is my final-year project: *Self-Improving Low-Cost Quadruped Robot with Reinforcement-Learned Locomotion and Adaptive Edge–Cloud Voice Intelligence.* Today I'm showing Phase 1, the voice intelligence.
 >
 > Most voice-controlled robots today work the same way: you speak, the audio goes to a big AI model in the cloud, and the answer comes back. It's very smart. But it's slow, it's unpredictable, and if the internet drops, the robot stops listening.
 >
